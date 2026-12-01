@@ -5,11 +5,13 @@ from tkinter import filedialog
 
 from timetra.io.exchange import (
     ADD,
+    BOOK_ORDER,
     ERROR,
     KINDS,
     Kind,
     RowResult,
     apply_rows,
+    book_kinds,
     export_table,
     export_workbook,
     import_workbook,
@@ -44,7 +46,7 @@ FORMATS = [
 class ExchangeState:
     direction: str = "export"
     export_kind: str = "grid"
-    import_kind: str = "teachers"
+    import_kind: str = BOOK_ORDER[0]
     fmt: str = ".xlsx"
     results: list[tuple[Kind, list[RowResult]]] | None = None  # по одному элементу на лист
     sheets: dict | None = None  # листы общего файла: при загрузке разбираются заново
@@ -112,7 +114,10 @@ class ExchangeScreen(tk.Frame):
             label(scroll.inner, "Пока нечего сохранять: здесь нет данных.", color="muted").pack(anchor="w", pady=10)
 
     def _kind_items(self):
-        return [(GRID, "Общее расписание школы: сетка .xlsx"), (ALL, "Всё сразу: один файл .xlsx"), *[(k.key, k.title) for k in KINDS]]
+        whole_files = [(GRID, "Общее расписание школы: сетка .xlsx"), (ALL, "Всё сразу: один файл .xlsx")]
+        if self.state.direction == "import":
+            return [(k.key, k.title) for k in book_kinds()] + whole_files
+        return whole_files + [(k.key, k.title) for k in KINDS]
 
     def _build_book_summary(self, card):
         label(
@@ -208,7 +213,7 @@ class ExchangeScreen(tk.Frame):
             hint = {
                 GRID: "Шаблон — сетка с вашими классами и звонками. Сначала заполните справочники и нагрузку: уроки из сетки сверяются с ними.",
                 ALL: "Заполните нужные листы шаблона и загрузите файл. Пустые листы будут пропущены.",
-            }.get(s.import_kind, "Заполните шаблон и загрузите его. Порядок: сначала кабинеты и предметы, потом учителя и классы, затем нагрузка и расписание.")
+            }.get(s.import_kind, "Заполните шаблон и загрузите его. При загрузке по частям идите по списку сверху вниз, начиная с кабинетов.")
             label(
                 card, hint,
                 9, color="muted", bg="surface", anchor="w", wraplength=800, justify="left",

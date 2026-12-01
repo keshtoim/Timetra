@@ -285,6 +285,13 @@ class CheckAndHelpTest(ScheduleCase):
 
 
 class ExchangeUiTest(ScheduleCase):
+    def test_import_menu_follows_dependencies(self):
+        screen = self.open_import(self.app.exchange_state.import_kind)
+        self.assertEqual([key for key, _ in screen._kind_items()], [
+            "rooms", "subjects", "teachers", "classes", "slots", "workload", "schedule", "grid", "all",
+        ])
+        self.assertEqual(self.app.exchange_state.import_kind, "rooms")
+
     def open_import(self, kind):
         state = self.app.exchange_state
         state.direction, state.import_kind = "import", kind
