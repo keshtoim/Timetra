@@ -1,8 +1,15 @@
+import gc
+import sqlite3
 import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from queue import Empty, SimpleQueue
+from time import monotonic
 from tkinter import filedialog
 
+from timetra.db.repo import Repo
 from timetra.io.exchange import (
     ADD,
     BOOK_ORDER,
@@ -25,10 +32,12 @@ from timetra.io.exchange import (
 from timetra.io.grid import read_schedule_grid, write_schedule_grid
 from timetra.io.tables import TableError, read_table, read_workbook, write_table, write_workbook
 from timetra.ui.dialogs import info_dialog
+from timetra.ui.import_loading import ImportLoading
 from timetra.ui.theme import colors as c
 from timetra.ui.widgets import Btn, DataTable, Scroll, Seg, Select, badge, label, note
 
 PREVIEW_ROWS = 6
+IMPORT_PAGE_SIZE = 25
 ALL = "all"
 GRID = "grid"
 XLSX_ONLY = [("Excel (.xlsx)", "*.xlsx")]
@@ -51,6 +60,7 @@ class ExchangeState:
     results: list[tuple[Kind, list[RowResult]]] | None = None  # по одному элементу на лист
     sheets: dict | None = None  # листы общего файла: при загрузке разбираются заново
     file_name: str = ""
+    large_file: bool = False
 
 
 class ExchangeScreen(tk.Frame):
@@ -253,29 +263,92 @@ class ExchangeScreen(tk.Frame):
         if path:
             self.load_file(Path(path))
 
+    def _import_job(self, filename, stage, large, work):
+        db_path = self.repo.conn.execute("PRAGMA database_list").fetchone()[2]
+        seed = None if db_path else self.repo.snapshot()
+        stages = SimpleQueue()
+
+        def run():
+            with closing(sqlite3.connect(db_path or ":memory:")) as conn:
+                conn.row_factory = sqlite3.Row
+                repo = Repo(conn)
+                if seed is not None:
+                    repo.restore(seed)
+                conn.execute("PRAGMA foreign_keys = ON")
+                return work(repo, stages.put)
+
+        overlay = ImportLoading(self, filename, large=large, stage=stage)
+        overlay.place(relwidth=1, relheight=1)
+        overlay.lift()
+        focus = self.focus_get()
+        overlay.focus_set()
+        overlay.bind("<KeyPress>", lambda _event: "break")
+        overlay.grab_set()
+        app = self.app
+        close_command = app.protocol("WM_DELETE_WINDOW")
+        app.tk.call("wm", "protocol", app._w, "WM_DELETE_WINDOW", "bell")
+        started = monotonic()
+        # Циклические ссылки старых виджетов должны освобождаться в потоке Tk.
+        collect_after = gc.isenabled()
+        gc.disable()
+        try:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(run)
+                complete = tk.BooleanVar(self)
+
+                def poll():
+                    nonlocal large
+                    if future.done():
+                        complete.set(True)
+                        return
+                    if not large and monotonic() - started > 1:
+                        overlay.set_large()
+                        large = True
+                    try:
+                        while True:
+                            overlay.set_stage(stages.get_nowait())
+                    except Empty:
+                        pass
+                    overlay.after(20, poll)
+
+                overlay.after_idle(poll)
+                self.wait_variable(complete)
+                return future.result()
+        finally:
+            if collect_after:
+                gc.enable()
+            app.tk.call("wm", "protocol", app._w, "WM_DELETE_WINDOW", close_command)
+            overlay.destroy()
+            if focus is not None and focus.winfo_exists():
+                focus.focus_set()
+
     def load_file(self, path: Path):
         s = self.state
-        try:
-            if s.import_kind == GRID:
-                kind = kind_by_key("schedule")
-                s.results = [(kind, parse_rows(self.repo, kind, read_schedule_grid(path), self.app.version_id))]
-                s.sheets = None
-            elif s.import_kind == ALL:
+        key, version = s.import_kind, self.app.version_id
+
+        def preview(repo, stage):
+            if key == ALL:
                 sheets = read_workbook(path)
-                s.results = preview_workbook(self.repo, sheets, self.app.version_id)
-                s.sheets = sheets
-            else:
-                kind = kind_by_key(s.import_kind)
-                s.results = [(kind, parse_rows(self.repo, kind, self._single_table(path, kind), self.app.version_id))]
-                s.sheets = None
-        except TableError as error:
-            s.results = None
+                stage("Проверяем листы")
+                return preview_workbook(repo, sheets, version), sheets
+            kind = kind_by_key("schedule" if key == GRID else key)
+            table = read_schedule_grid(path) if key == GRID else ExchangeScreen._single_table(path, kind)
+            stage("Проверяем строки")
+            return [(kind, parse_rows(repo, kind, table, version))], None
+
+        try:
+            s.large_file = path.stat().st_size >= 1024 * 1024
+            s.results, s.sheets = self._import_job(path.name, "Читаем файл", s.large_file, preview)
+        except (OSError, TableError, sqlite3.Error) as error:
+            s.results, s.sheets = None, None
+            self.app.refresh()
             info_dialog(self.app, "Не удалось прочитать файл", str(error))
             return
         s.file_name = path.name
         self.app.refresh()
 
-    def _single_table(self, path, kind):
+    @staticmethod
+    def _single_table(path, kind):
         # в общем файле берём лист нужного раздела, а не просто первый
         if path.suffix.lower() == ".xlsx":
             sheets = read_workbook(path)
@@ -285,29 +358,47 @@ class ExchangeScreen(tk.Frame):
 
     def _build_preview(self, card):
         s = self.state
-        results = [r for _kind, rows in s.results for r in rows]
-        ready = sum(r.status == ADD for r in results)
-        errors = sum(r.status == ERROR for r in results)
+        total = sum(len(rows) for _, rows in s.results)
+        ready = sum(r.status == ADD for _, rows in s.results for r in rows)
+        errors = sum(r.status == ERROR for _, rows in s.results for r in rows)
         row = tk.Frame(card, bg=c["surface"])
         row.pack(fill="x", pady=(8, 0))
-        label(row, s.file_name, bg="surface").pack(side="left", padx=(0, 10))
         Btn(row, "Отмена", None, self.cancel_import).pack(side="right")
         Btn(row, f"Загрузить строк: {ready}", "check", self.apply_import, "primary", disabled=not ready).pack(side="right", padx=(0, 8))
+        label(row, s.file_name, bg="surface", anchor="w").pack(side="left", fill="x", expand=True, padx=(0, 10))
         if errors:
             text = f"Строк с ошибками: {errors}. Они не будут загружены. Исправьте их в файле и загрузите файл ещё раз."
             note(card, text, "warning").pack(fill="x", pady=(8, 0))
-        elif not results:
+        elif not total:
             note(card, "В файле нет строк с данными, только заголовок.", "neutral").pack(fill="x", pady=(8, 0))
-        if not results:
+        if not total:
             return
+        pager = tk.Frame(card, bg=c["surface"])
+        pages = (total + IMPORT_PAGE_SIZE - 1) // IMPORT_PAGE_SIZE
+        if pages > 1:
+            pager.pack(fill="x", pady=(6, 0))
         scroll = Scroll(self, horizontal=True)
         scroll.pack(fill="both", expand=True)
-        for kind, sheet_rows in s.results:
-            if not sheet_rows:
-                continue
-            if len(s.results) > 1:
-                label(scroll.inner, kind.title, 10, True, anchor="w").pack(fill="x", pady=(8, 4))
-            self._build_sheet_preview(scroll.inner, kind, sheet_rows)
+
+        def show_page(page):
+            for child in (*pager.winfo_children(), *scroll.inner.winfo_children()):
+                child.destroy()
+            if pages > 1:
+                label(pager, f"Страница {page + 1} из {pages}", bg="surface").pack(side="left")
+                for text, target in (("Назад", page - 1), ("Далее", page + 1), ("В конец", pages - 1)):
+                    Btn(pager, text, command=lambda n=target: show_page(n),
+                        disabled=not 0 <= target < pages or target == page).pack(side="left", padx=(6, 0))
+            start = page * IMPORT_PAGE_SIZE
+            for kind, rows in s.results:
+                visible = rows[max(0, start):max(0, start + IMPORT_PAGE_SIZE)]
+                if visible:
+                    if len(s.results) > 1:
+                        label(scroll.inner, kind.title, 10, True, anchor="w").pack(fill="x", pady=(8, 4))
+                    self._build_sheet_preview(scroll.inner, kind, visible)
+                start -= len(rows)
+            scroll.canvas.yview_moveto(0)
+
+        show_page(0)
 
     def _build_sheet_preview(self, parent, kind, results):
         head = [col.title for col in kind.columns]
@@ -327,16 +418,31 @@ class ExchangeScreen(tk.Frame):
 
     def apply_import(self):
         s = self.state
-        results, sheets = s.results, s.sheets
+        results, sheets, version = s.results, s.sheets, self.app.version_id
+        if not results:
+            return
+
+        def apply(repo, stage):
+            with repo.exclusive_snapshot():
+                before = repo.snapshot()
+                if sheets is not None:
+                    done = import_workbook(repo, sheets, version)
+                    count = sum(r.status == ADD for _, rows in done for r in rows)
+                else:
+                    count = apply_rows(repo, results[0][1])
+                repo.conn.commit()
+                memory = not repo.conn.execute("PRAGMA database_list").fetchone()[2]
+                return before, count, repo.snapshot_digest(), repo.snapshot() if memory else None
+
+        large = s.large_file or sum(len(rows) for _, rows in results) >= 500
+        try:
+            snapshot, count, digest, updated = self._import_job(s.file_name, "Загружаем данные", large, apply)
+            if updated is not None:
+                self.repo.restore(updated)
+        except (OSError, TableError, sqlite3.Error) as error:
+            info_dialog(self.app, "Не удалось загрузить данные", str(error))
+            return
+        self.app.remember_undo(snapshot, digest)
         s.results, s.sheets = None, None
-        count = [0]
-
-        def action():
-            if sheets is not None:
-                done = import_workbook(self.repo, sheets, self.app.version_id)
-                count[0] = sum(r.status == ADD for _kind, rows in done for r in rows)
-            else:
-                count[0] = apply_rows(self.repo, results[0][1])
-
-        if self.app.mutate("Данные загружены", action):
-            self.app.toast(f"Загружено строк: {count[0]}", can_undo=True)
+        self.app.refresh()
+        self.app.toast(f"Загружено строк: {count}", can_undo=True)

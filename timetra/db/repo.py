@@ -1,5 +1,7 @@
 import sqlite3
 from collections.abc import Iterable
+from contextlib import contextmanager
+from hashlib import sha256
 
 DEFAULT_LESSONS_COUNT = 7
 FIRST_SHIFT = 1
@@ -26,6 +28,22 @@ class Repo:
 
     def snapshot(self) -> bytes:
         return self.conn.serialize()
+
+    def snapshot_digest(self) -> bytes:
+        return sha256(self.snapshot()).digest()
+
+    @contextmanager
+    def exclusive_snapshot(self):
+        # backup требует соединение вне транзакции; удерживаем блокировку и после COMMIT.
+        self.conn.execute("PRAGMA main.locking_mode = EXCLUSIVE")
+        try:
+            with self.conn:
+                if not self.conn.in_transaction:
+                    self.conn.execute("BEGIN EXCLUSIVE")
+                yield
+        finally:
+            self.conn.execute("PRAGMA main.locking_mode = NORMAL")
+            self.conn.execute("SELECT count(*) FROM sqlite_schema").fetchone()
 
     def restore(self, data: bytes) -> None:
         self.conn.deserialize(data)

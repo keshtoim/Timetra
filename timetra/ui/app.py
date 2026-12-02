@@ -1,5 +1,7 @@
 import sqlite3
 import tkinter as tk
+from contextlib import closing
+from hashlib import sha256
 from pathlib import Path
 
 from timetra.db.repo import Repo
@@ -61,6 +63,7 @@ class App(tk.Tk):
         self.geometry("1200x760")
         self.minsize(900, 560)
         self.undo_stack: list[bytes] = []
+        self.undo_digest = None
         self.screen = "schedule"
         self.schedule_state = ScheduleState()
         self.exchange_state = ExchangeState()
@@ -172,23 +175,46 @@ class App(tk.Tk):
 
     def mutate(self, message, action) -> bool:
         """Изменение данных в транзакции со снимком для отмены."""
-        snapshot = self.repo.snapshot()
         try:
-            with self.repo.conn:
+            with self.repo.exclusive_snapshot():
+                snapshot = self.repo.snapshot()
                 action()
+                self.repo.conn.commit()
+                digest = self.repo.snapshot_digest()
         except sqlite3.IntegrityError as error:
             info_dialog(self, "Не получилось сохранить", friendly_error(error))
             return False
-        self.undo_stack.append(snapshot)
-        del self.undo_stack[:-UNDO_LIMIT]
+        self.remember_undo(snapshot, digest)
         self.refresh()
         self.toast(message, can_undo=True)
         return True
 
+    def remember_undo(self, snapshot, digest):
+        if self.undo_stack and sha256(snapshot).digest() != self.undo_digest:
+            self.undo_stack.clear()
+        self.undo_stack.append(snapshot)
+        self.undo_digest = digest
+        del self.undo_stack[:-UNDO_LIMIT]
+
     def undo(self):
         if not self.undo_stack:
             return
-        self.repo.restore(self.undo_stack.pop())
+        try:
+            with self.repo.exclusive_snapshot():
+                if self.repo.snapshot_digest() != self.undo_digest:
+                    self.undo_stack.clear()
+                    self.toast("Отмена невозможна: база изменилась. Чужие изменения сохранены.")
+                    return
+                self.repo.conn.commit()
+                # deserialize отсоединяет файловое соединение от базы на диске.
+                with closing(sqlite3.connect(":memory:")) as saved:
+                    saved.deserialize(self.undo_stack[-1])
+                    saved.backup(self.repo.conn)
+                self.undo_digest = self.repo.snapshot_digest()
+        except sqlite3.OperationalError as error:
+            self.toast(f"Не удалось отменить действие: {error}")
+            return
+        self.undo_stack.pop()
         versions = [v["id"] for v in self.repo.versions()]
         if self.version_id not in versions:
             self.version_id = versions[0]
