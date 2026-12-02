@@ -26,9 +26,169 @@ Timetra — настольное приложение для составлен�
 
 ## Схема базы данных
 
-[![Схема SQLite: справочники школы, нагрузка, расписание, замены и дополнительные уроки](docs/database-schema.png)](docs/database-schema.png)
+```mermaid
+erDiagram
+  grades ||--o{ grade_load_limits : "лимит"
+  grades ||--o{ classes : "параллель"
+  grades ||--o{ subject_difficulty : "параллель"
+  subjects ||--o{ subject_difficulty : "балл"
+  subjects ||--o{ teacher_subjects : "предмет"
+  teachers ||--o{ teacher_subjects : "может вести"
+  teachers |o--o{ classes : "классрук"
+  shifts ||--o{ classes : "смена"
+  shifts ||--o{ lesson_slots : "звонки"
+  classrooms |o--o{ classes : "свой кабинет"
+  room_types |o--o{ subjects : "нужен кабинет"
+  room_types ||--o{ classrooms : "тип"
+  teachers ||--o{ teacher_unavailability : "не может"
+  weekdays ||--o{ teacher_unavailability : "день"
+  lesson_slots ||--o{ teacher_unavailability : "урок"
+  classes ||--o{ workload : "класс"
+  subjects ||--o{ workload : "предмет"
+  teachers ||--o{ workload : "ведёт"
+  workload ||--o{ schedule : "ставится"
+  schedule_versions ||--o{ schedule : "вариант"
+  week_types ||--o{ schedule : "неделя"
+  weekdays ||--o{ schedule : "день"
+  lesson_slots ||--o{ schedule : "номер урока"
+  classrooms |o--o{ schedule : "кабинет"
+  schedule ||--o{ substitutions : "замена на дату"
+  teachers |o--o{ substitutions : "заменяющий"
+  subjects |o--o{ substitutions : "другой предмет"
+  classrooms |o--o{ substitutions : "другой кабинет"
+  lesson_slots |o--o{ substitutions : "перенос"
+  schedule_versions ||--o{ extra_lessons : "вариант"
+  week_types ||--o{ extra_lessons : "неделя"
+  lesson_slots ||--o{ extra_lessons : "номер урока"
+  classes ||--o{ extra_lessons : "класс"
+  subjects ||--o{ extra_lessons : "предмет"
+  teachers ||--o{ extra_lessons : "ведёт"
+  classrooms |o--o{ extra_lessons : "кабинет"
 
-Нажмите на схему, чтобы открыть её в полном размере. `PK` — первичный ключ, `FK` — внешний, `UK` — ограничение уникальности. Например, у замены уникальна **пара** «урок расписания + дата», а не дата сама по себе.
+  grades {
+    int number PK
+    int max_daily_lessons "может быть пустым"
+  }
+  grade_load_limits {
+    int grade PK,FK
+    int study_days PK
+    int max_weekly_hours
+  }
+  classes {
+    int id PK
+    int grade FK,UK
+    text letter UK
+    int shift_id FK
+    int study_days "5 или 6"
+    int students_count "может быть пустым"
+    int class_teacher_id FK "может быть пустым"
+    int home_classroom_id FK "может быть пустым"
+  }
+  subjects {
+    int id PK
+    text name UK
+    text short_name "может быть пустым"
+    int required_room_type_id FK "может быть пустым"
+  }
+  subject_difficulty {
+    int subject_id PK,FK
+    int grade PK,FK
+    int score
+  }
+  teachers {
+    int id PK
+    text last_name
+    text first_name
+    text patronymic "может быть пустым"
+  }
+  teacher_subjects {
+    int teacher_id PK,FK
+    int subject_id PK,FK
+  }
+  teacher_unavailability {
+    int teacher_id PK,FK
+    int weekday_id PK,FK
+    int lesson_slot_id PK,FK
+  }
+  shifts {
+    int id PK
+    text name UK
+  }
+  lesson_slots {
+    int id PK
+    int shift_id FK,UK
+    int number UK
+    text starts_at "ЧЧ:ММ, может быть пустым"
+    text ends_at "ЧЧ:ММ, может быть пустым"
+  }
+  room_types {
+    int id PK
+    text name UK
+  }
+  classrooms {
+    int id PK
+    text number UK
+    int capacity "может быть пустым"
+    int room_type_id FK
+  }
+  week_types {
+    int id PK
+    text name UK "нечётная, чётная"
+  }
+  weekdays {
+    int id PK "ISO: 1 = понедельник"
+    text name UK
+  }
+  workload {
+    int id PK
+    int class_id FK,UK
+    int subject_id FK,UK
+    int subgroup UK "0 = весь класс"
+    int teacher_id FK
+    int lessons_per_fortnight
+  }
+  schedule_versions {
+    int id PK
+    text name UK
+    text created_at
+    int is_active "не больше одного активного"
+  }
+  schedule {
+    int id PK
+    int version_id FK,UK
+    int workload_id FK,UK
+    int week_type_id FK,UK
+    int weekday_id FK,UK
+    int lesson_slot_id FK,UK
+    int classroom_id FK "может быть пустым"
+  }
+  substitutions {
+    int id PK
+    int schedule_id FK,UK
+    text lesson_date UK "ГГГГ-ММ-ДД"
+    int teacher_id FK "пусто = без изменений"
+    int subject_id FK "пусто = без изменений"
+    int classroom_id FK "пусто = без изменений"
+    int lesson_slot_id FK "пусто = без переноса"
+    int is_cancelled
+    text note
+  }
+  extra_lessons {
+    int id PK
+    int version_id FK
+    text lesson_date "ГГГГ-ММ-ДД"
+    int week_type_id FK
+    int lesson_slot_id FK
+    int class_id FK
+    int subgroup "0 = весь класс"
+    int subject_id FK
+    int teacher_id FK
+    int classroom_id FK "может быть пустым"
+    text note
+  }
+```
+
+`PK` — первичный ключ, `FK` — внешний, `UK` — ограничение уникальности. Например, у замены уникальна **пара** «урок расписания + дата», а не дата сама по себе.
 
 - **`workload` → `schedule`**: нагрузка определяет, кто, кому и какой предмет ведёт; запись расписания назначает этому уроку вариант, тип недели, день, звонок и кабинет.
 - **`schedule` → `substitutions`**: изменение на дату ссылается на исходный урок. Можно заменить учителя, предмет, кабинет или звонок либо отметить отмену.
