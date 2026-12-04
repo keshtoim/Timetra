@@ -86,6 +86,7 @@ class ScheduleGrid(tk.Frame):
         self.rowconfigure(1, weight=1)
         self.columnconfigure(1, weight=1)
         self.col_width = self.min_col
+        self.search_query = ""
         self.press = None
         self.dragging = False
         self.hover = None
@@ -254,6 +255,8 @@ class ScheduleGrid(tk.Frame):
             self.body.create_line(x, 0, x, total_height, fill=border)
         if self.scores:
             self._draw_scores()
+        if self.search_query:
+            self.mark_matches(self.search_query)
         self.head.configure(scrollregion=(0, 0, width, HEAD_HEIGHT))
         self.side.configure(scrollregion=(0, 0, self.side_width, total_height))
         self.body.configure(scrollregion=(0, 0, width, total_height))
@@ -318,6 +321,19 @@ class ScheduleGrid(tk.Frame):
             y += self.line
         self.cards.append((x1, y1, x2, y2, lesson))
         return y2
+
+    def mark_matches(self, query):
+        self.search_query = query
+        self.body.delete("search_match")
+        count = 0
+        if query:
+            for x1, y1, _, y2, lesson in self.cards:
+                fields = (lesson["subject_name"], lesson["subject_short"], lesson["teacher_short"],
+                          self.screen.teacher_names[lesson["teacher_id"]], lesson["class_name"], lesson["room_number"])
+                if any(query in value.casefold() for value in fields if value):
+                    self.body.create_line(x1 + 3, y1 + 3, x1 + 3, y2 - 3, fill=c["accent"], width=3, tags="search_match")
+                    count += 1
+        return count
 
     def _draw_scores(self):
         top = self.rows_bottom

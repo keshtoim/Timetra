@@ -35,6 +35,16 @@ class SubstitutionsScreenCase(ScheduleCase):
 
 
 class MoveAndExtraTest(SubstitutionsScreenCase):
+    def test_date_grid_search_uses_replacement_and_extra(self):
+        with self.conn:
+            self.repo.save_substitution(self.row(self.w1)["lesson_id"], MONDAY.isoformat(), self.t2, self.s2, None, False, "")
+            self.repo.save_extra(None, self.ver, MONDAY.isoformat(), 1, self.slot3, self.c1, 1, self.s1, self.t1, None, "")
+        self.app.schedule_state.view = "date"
+        self.reload()
+        for text, expected in (("Петрова Анна", 2), ("матика", 1), ("мария", 1), ("5а", 2)):
+            self.screen.search.set(text)
+            self.assertEqual(len(self.screen.grid_view.body.find_withtag("search_match")), expected, text)
+
     def setUp(self):
         super().setUp()
         self.slot3 = self.slots[2]["id"]

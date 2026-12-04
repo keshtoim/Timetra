@@ -1,5 +1,6 @@
 import tkinter as tk
 from dataclasses import dataclass, field
+from tkinter import ttk
 
 from timetra.services.autoplace import PEAK_EVEN, PEAK_TUE_WED, PEAK_WED_THU, auto_place, pick_room
 from timetra.services.checks import CONFLICT, WARNING, check_placement, day_score, find_problems
@@ -34,6 +35,7 @@ class ScheduleState:
     both: bool = True
     flash: set = field(default_factory=set)
     grid_pos: tuple = (0.0, 0.0)
+    search_text: str = ""
 
 
 class ScheduleScreen(tk.Frame):
@@ -44,6 +46,7 @@ class ScheduleScreen(tk.Frame):
         self.state = app.schedule_state
         self.version = app.version_id
         self.grid_view = None
+        self.teacher_names = {t["id"]: t["full_name"] for t in self.repo.teachers()}
         self.workload_by_id = {w["id"]: w for w in self.repo.workload(self.version)}
         if self.state.pick not in self.workload_by_id:
             self.state.pick = None
@@ -53,6 +56,7 @@ class ScheduleScreen(tk.Frame):
         if self.state.pick:
             self._build_pickbar()
         self._build_work()
+        self._update_search()
         app.bind("<Escape>", lambda _e: self.unpick())
 
     def _build_head(self):
@@ -119,6 +123,23 @@ class ScheduleScreen(tk.Frame):
             days = [(d["id"], d["name"]) for d in self.repo.weekdays() if d["id"] <= self._last_day()]
             Seg(filters, days, s.day, lambda v: self._set("day", v)).pack(side="left")
 
+        row = self._tool_row(box)
+        label(row, "Поиск по расписанию", 9, bg="surface").pack(side="left", padx=(0, 6))
+        self.search = tk.StringVar(self, value=s.search_text)
+        entry = ttk.Entry(row, textvariable=self.search, width=26)
+        entry.pack(side="left")
+        tip(entry, "Предмет, учитель, класс или кабинет. Совпадения подсвечиваются в сетке.")
+        Btn(row, "Очистить", "close", lambda: self.search.set("")).pack(side="left", padx=6)
+        self.search_status = label(row, "", 9, color="muted", bg="surface")
+        self.search_status.pack(side="left")
+        self.search.trace_add("write", self._update_search)
+
+    def _update_search(self, *_):
+        self.state.search_text = self.search.get()
+        query = self.state.search_text.strip().casefold()
+        count = self.grid_view.mark_matches(query) if self.grid_view else 0
+        self.search_status.configure(text=(f"Найдено: {count}" if count else "Ничего не найдено") if query else "")
+
     def _last_day(self):
         return 6 if any(x["study_days"] == 6 for x in self.repo.classes()) else 5
 
@@ -184,6 +205,7 @@ class ScheduleScreen(tk.Frame):
                 "teacher_id": row["eff_teacher_id"], "classroom_id": row["eff_room_id"], "subgroup": row["subgroup"],
                 "class_name": row["class_name"], "subject_short": row["eff_subject_short"], "teacher_short": row["eff_teacher"],
                 "room_number": row["eff_room"], "row": row,
+                "subject_name": row["new_subject"] or row["base_subject"],
             })
             flag = change_flag(row)
             if flag:

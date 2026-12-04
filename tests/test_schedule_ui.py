@@ -129,6 +129,47 @@ class MoveTest(ScheduleCase):
 
 
 class PickAndGridTest(ScheduleCase):
+    def test_search_marks_cards_without_filtering(self):
+        self.screen.place(self.w1, self.col(self.c1), self.slot)
+        self.reload()
+        grid = self.screen.grid_view
+        cards = list(grid.cards)
+        self.assertEqual(len(cards), 1)  # две недели объединены
+        statements = []
+        self.conn.set_trace_callback(statements.append)
+        try:
+            for text, count in ((" мария ", 1), ("5а", 1), ("101", 1), ("матика", 1), ("Матем.", 1), ("102", 0), ("", 0)):
+                self.screen.search.set(text)
+                self.assertEqual(len(grid.body.find_withtag("search_match")), count, text)
+                self.assertEqual(grid.cards, cards)
+                self.assertEqual(self.screen.search_status.cget("text") == "Ничего не найдено", text == "102")
+
+        finally:
+            self.conn.set_trace_callback(None)
+        self.assertEqual(statements, [])
+
+    def test_search_follows_filters_and_survives_card_drag(self):
+        self.screen.place(self.w1, self.col(self.c1), self.slot)
+        self.reload()
+        self.screen.search.set("Иван")
+        for view in ("classes", "week", "teachers", "rooms", "all"):
+            self.app.current_screen._set("view", view)
+            self.app.update()
+            self.assertEqual(self.app.current_screen.search_status.cget("text"), "Найдено: 1", view)
+        grid = self.app.current_screen.grid_view
+        x, y, *_ = grid.cards[0]
+        x, y = int(x + 4), int(y + 4)
+        grid.body.event_generate("<ButtonPress-1>", x=x, y=y)
+        self.assertTrue(grid.body.find_withtag("search_match"))
+        dest = grid.row_tops[1] + 8
+        grid.body.event_generate("<B1-Motion>", x=x, y=dest)
+        grid.body.event_generate("<ButtonRelease-1>", x=x, y=dest)
+        self.app.update()
+        self.assertEqual({r["lesson_slot_id"] for r in self.lessons()}, {self.slots[1]["id"]})
+        self.app.current_screen._set("view", "classes")
+        self.app.current_screen._set("day", 2)
+        self.assertEqual(self.app.current_screen.search_status.cget("text"), "Ничего не найдено")
+
     def test_cell_states(self):
         self.screen.place(self.w1, self.col(self.c1), self.slot)
         self.app.schedule_state.pick = self.w2
