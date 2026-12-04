@@ -88,6 +88,7 @@ class ScheduleGrid(tk.Frame):
         self.col_width = self.min_col
         self.search_query = ""
         self.press = None
+        self.selected_lesson = None
         self.dragging = False
         self.hover = None
         self.tip_job = None
@@ -255,6 +256,7 @@ class ScheduleGrid(tk.Frame):
             self.body.create_line(x, 0, x, total_height, fill=border)
         if self.scores:
             self._draw_scores()
+        self._draw_selection()
         if self.search_query:
             self.mark_matches(self.search_query)
         self.head.configure(scrollregion=(0, 0, width, HEAD_HEIGHT))
@@ -354,6 +356,14 @@ class ScheduleGrid(tk.Frame):
                 return lesson
         return None
 
+    def _draw_selection(self):
+        self.body.delete("selected_lesson")
+        if self.selected_lesson is None:
+            return
+        for x1, y1, x2, y2, lesson in self.cards:
+            if lesson["id"] == self.selected_lesson:
+                self.body.create_rectangle(x1, y1, x2, y2, outline=c["accent"], width=3, tags=("selected_lesson",))
+
     def cell_at(self, x, y):
         """Столбец и слот по координатам холста, None вне сетки."""
         col = int(x // self.col_width)
@@ -381,7 +391,10 @@ class ScheduleGrid(tk.Frame):
 
     def _on_press(self, event):
         x, y = self._xy(event)
-        self.press = (x, y, self.card_at(x, y))
+        lesson = self.card_at(x, y)
+        self.press = (x, y, lesson)
+        self.selected_lesson = lesson["id"] if lesson is not None else None
+        self._draw_selection()
         self.dragging = False
         self._hide_tip()
 

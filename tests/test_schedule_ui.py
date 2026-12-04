@@ -160,6 +160,7 @@ class PickAndGridTest(ScheduleCase):
         x, y, *_ = grid.cards[0]
         x, y = int(x + 4), int(y + 4)
         grid.body.event_generate("<ButtonPress-1>", x=x, y=y)
+        self.assertTrue(grid.body.find_withtag("selected_lesson"))
         self.assertTrue(grid.body.find_withtag("search_match"))
         dest = grid.row_tops[1] + 8
         grid.body.event_generate("<B1-Motion>", x=x, y=dest)
@@ -169,6 +170,22 @@ class PickAndGridTest(ScheduleCase):
         self.app.current_screen._set("view", "classes")
         self.app.current_screen._set("day", 2)
         self.assertEqual(self.app.current_screen.search_status.cget("text"), "Ничего не найдено")
+
+    def test_clicked_card_stays_highlighted_until_next_selection(self):
+        for slot in self.slots[:2]:
+            self.screen.place(self.w1, self.col(self.c1), slot["id"])
+        self.reload()
+        grid = self.screen.grid_view
+        for x1, y1, x2, y2, _lesson in grid.cards[:2]:
+            for event in ("<ButtonPress-1>", "<ButtonRelease-1>"):
+                grid.body.event_generate(event, x=int(x1 + 3), y=int(y1 + 3))
+            self.dialogs()[0].destroy()
+            grid.draw()
+            marks = grid.body.find_withtag("selected_lesson")
+            self.assertEqual(len(marks), 1)
+            self.assertEqual(grid.body.coords(marks[0]), [x1, y1, x2, y2])
+        grid.body.event_generate("<ButtonPress-1>", x=1, y=1)
+        self.assertFalse(grid.body.find_withtag("selected_lesson"))
 
     def test_cell_states(self):
         self.screen.place(self.w1, self.col(self.c1), self.slot)
