@@ -94,6 +94,7 @@ class RefsScreen(tk.Frame):
                 "Сохранено",
                 lambda: self.repo.save_teacher(key, v["last"], v["first"], v["pat"], v["subjects"], v["off"]),
             ),
+            resizable=True,
         )
 
     def _teachers_delete(self, key):
@@ -135,6 +136,7 @@ class RefsScreen(tk.Frame):
                 "Сохранено",
                 lambda: self.repo.save_class(key, v["grade"], v["letter"], v["shift"], v["study"], v["students"], v["teacher"], v["room"]),
             ),
+            resizable=True,
         )
 
     def _classes_delete(self, key):
@@ -173,6 +175,7 @@ class RefsScreen(tk.Frame):
         FormDialog(
             self.app, "Изменить предмет" if key else "Добавить предмет", fields, check,
             lambda v: self.app.mutate("Сохранено", lambda: self.repo.save_subject(key, v["name"], v["short"], v["type"], v["scores"])),
+            resizable=True,
         )
 
     def reset_sanpin(self):
@@ -212,6 +215,7 @@ class RefsScreen(tk.Frame):
         FormDialog(
             self.app, "Изменить кабинет" if key else "Добавить кабинет", fields, check,
             lambda v: self.app.mutate("Сохранено", lambda: self.repo.save_room(key, v["number"], v["capacity"], v["type"])),
+            resizable=True,
         )
 
     def _rooms_delete(self, key):
@@ -245,6 +249,7 @@ class RefsScreen(tk.Frame):
         FormDialog(
             self.app, "Изменить урок" if key else "Добавить урок", fields, check,
             lambda v: self.app.mutate("Сохранено", lambda: self.repo.save_slot(key, v["shift"], v["number"], v["start"], v["end"])),
+            resizable=True,
         )
 
     def _slots_delete(self, key):

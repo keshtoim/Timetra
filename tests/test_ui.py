@@ -7,7 +7,7 @@ from timetra.db.connection import connect
 from timetra.settings import load_settings
 from timetra.ui.app import NAV_COLLAPSED_WIDTH, NAV_WIDTH, SCREENS, App
 from timetra.ui.dialogs import FormDialog
-from timetra.ui.widgets import RADIUS, Btn, _corner_image
+from timetra.ui.widgets import RADIUS, Btn, Scroll, _corner_image
 
 
 class UiCase(unittest.TestCase):
@@ -144,6 +144,24 @@ class RefsTest(UiCase):
             self.app.go("refs")
             self.app.update()
 
+    def test_reference_forms_resize_in_both_directions(self):
+        from timetra.ui.refs_screen import TABS
+
+        for tab, *_ in TABS:
+            with self.subTest(tab=tab):
+                form = self.open_form(tab)
+                try:
+                    self.assertEqual(form.resizable(), (1, 1))
+                    form.geometry("360x250")
+                    self.app.update()
+                    before = form.winfo_width(), form.winfo_height()
+                    form.geometry("620x440")
+                    self.app.update()
+                    self.assertGreater(form.winfo_width(), before[0])
+                    self.assertGreater(form.winfo_height(), before[1])
+                finally:
+                    form.destroy()
+
     def test_add_room_through_form(self):
         form = self.open_form("rooms")
         self.fill(form, number="301", capacity="20")
@@ -151,12 +169,66 @@ class RefsTest(UiCase):
         self.app.update()
         self.assertEqual(self.app.repo.rooms()[0]["number"], "301")
 
+    def test_tall_form_keeps_actions_visible_when_shrunk(self):
+        for i in range(24):
+            self.app.repo.save_subject(None, f"Предмет {i}", "", None, {})
+        self.conn.commit()
+        form = self.open_form("teachers")
+        form.geometry("370x220")
+        self.app.update()
+        for button in form.footer_row.winfo_children():
+            self.assertTrue(button.winfo_ismapped())
+            self.assertLessEqual(button.winfo_rooty() + button.winfo_height(), form.winfo_rooty() + form.winfo_height())
+
+    def test_focus_reveals_field_below_form_viewport(self):
+        form = self.open_form("slots")
+        form.geometry("420x200")
+        self.app.update()
+        canvas = next(w.canvas for w in form.body.winfo_children() if isinstance(w, Scroll))
+        end = form.inputs["end"]
+        bottom = canvas.winfo_rooty() + canvas.winfo_height()
+        self.assertGreater(end.winfo_rooty() + end.winfo_height(), bottom)
+        end.focus_force()
+        self.app.update()
+        self.assertIs(form.focus_get(), end)
+        self.assertLessEqual(end.winfo_rooty() + end.winfo_height(), bottom)
+
+    def test_wheel_reaches_lower_fields_in_narrow_form(self):
+        form = self.open_form("classes")
+        form.geometry("360x220")
+        self.app.update()
+        canvas = next(w.canvas for w in form.body.winfo_children() if isinstance(w, Scroll))
+        lower = form.inputs["room"]
+        bottom = canvas.winfo_rooty() + canvas.winfo_height()
+        self.assertGreater(lower.winfo_rooty() + lower.winfo_height(), bottom)
+        for _ in range(12):
+            canvas.event_generate("<MouseWheel>", delta=-120, rootx=canvas.winfo_rootx() + 2, rooty=canvas.winfo_rooty() + 2)
+        self.app.update()
+        self.assertLessEqual(lower.winfo_rooty() + lower.winfo_height(), bottom)
+
+    def test_edit_form_is_resizable_and_can_save_at_minimum_size(self):
+        self.app.repo.save_room(None, "101", 30, 1)
+        self.conn.commit()
+        form = self.open_form("rooms", self.app.repo.rooms()[0]["id"])
+        self.assertEqual(form.resizable(), (1, 1))
+        width, height = form.minsize()
+        form.geometry(f"{width}x{height}")
+        self.app.update()
+        self.fill(form, number="201")
+        save, _cancel = form.footer_row.winfo_children()
+        save.event_generate("<ButtonRelease-1>", x=5, y=5)
+        self.app.update()
+        self.assertFalse(form.winfo_exists())
+        self.assertEqual([r["number"] for r in self.app.repo.rooms()], ["201"])
+
     def test_form_shows_error_and_stays_open(self):
         form = self.open_form("rooms")
+        width, height = form.minsize()
+        form.geometry(f"{width}x{height}")
         form.submit()
         self.app.update()
         self.assertIn("Номер", form.error.cget("text"))
-        self.assertTrue(form.winfo_exists())
+        self.assertTrue(form.error.winfo_ismapped())
         form.destroy()
 
     def test_slot_time_validated(self):
@@ -193,6 +265,7 @@ class LoadTest(UiCase):
         self.app.update()
         self.app.current_screen.edit(None)
         form = next(w for w in self.app.winfo_children() if isinstance(w, FormDialog))
+        self.assertEqual(form.resizable(), (0, 0))
         form.submit()
         self.app.update()
         self.assertEqual(repo.workload(self.app.version_id)[0]["teacher_id"], teacher)

@@ -3,7 +3,7 @@ import tkinter as tk
 
 from timetra.ui.theme import colors as c
 from timetra.ui.theme import font
-from timetra.ui.widgets import Btn, Select, label, note
+from timetra.ui.widgets import Btn, Scroll, Select, label, note
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 NUMBERS_PER_ROW = 6
@@ -65,8 +65,10 @@ class FormDialog(Dialog):
     check(values) возвращает текст ошибки или None, save(values) выполняется после закрытия окна.
     """
 
-    def __init__(self, app, title, fields, check, save):
+    def __init__(self, app, title, fields, check, save, *, resizable=False):
         super().__init__(app, title)
+        scroll = Scroll(self.body, horizontal=True, bg="surface") if resizable else None
+        self.fields_box = scroll.inner if scroll else self.body
         self.fields = fields
         self.check = check
         self.save = save
@@ -77,15 +79,49 @@ class FormDialog(Dialog):
         row = self.footer_row = self.footer()
         Btn(row, "Сохранить", "check", self.submit, "primary").pack(side="right")
         Btn(row, "Отмена", None, self.destroy).pack(side="right", padx=(0, 8))
+        if scroll:
+            self._fit_scroll(scroll)
         self.bind("<Return>", lambda _e: self.submit())
         self.show()
         first = next(iter(self.inputs.values()), None)
         if isinstance(first, tk.Entry):
             first.focus_set()
 
+    def _fit_scroll(self, scroll):
+        self.resizable(True, True)
+        self.footer_row.pack_configure(side="bottom")
+        scroll.pack(fill="both", expand=True)
+        self.update_idletasks()
+        scroll.canvas.configure(
+            width=min(scroll.inner.winfo_reqwidth(), max(320, self.app.winfo_width() * 3 // 4)),
+            height=min(scroll.inner.winfo_reqheight(), max(160, self.app.winfo_height() * 2 // 3)),
+        )
+        padding = 2 * int(self.body.cget("padx"))
+        self.minsize(max(320, self.footer_row.winfo_reqwidth() + padding), 200)
+        self.body.bind("<Configure>", lambda e: self.error.configure(wraplength=max(1, e.width - padding)))
+        self.bind("<FocusIn>", lambda e: self._reveal_field(scroll, e.widget))
+
+    def _reveal_field(self, scroll, widget):
+        ancestor = widget
+        while ancestor is not None and ancestor is not scroll.inner:
+            ancestor = getattr(ancestor, "master", None)
+        if ancestor is None or not widget.winfo_ismapped():
+            return
+        inner, canvas = scroll.inner, scroll.canvas
+        for start, size, offset, visible, total, move in (
+            (widget.winfo_rootx() - inner.winfo_rootx(), widget.winfo_width(),
+             canvas.canvasx(0), canvas.winfo_width(), inner.winfo_width(), canvas.xview_moveto),
+            (widget.winfo_rooty() - inner.winfo_rooty(), widget.winfo_height(),
+             canvas.canvasy(0), canvas.winfo_height(), inner.winfo_height(), canvas.yview_moveto),
+        ):
+            if start < offset or size > visible:
+                move(start / total)
+            elif start + size > offset + visible:
+                move((start + size - visible) / total)
+
     def _build_field(self, field):
         kind = field.get("type", "text")
-        box = tk.Frame(self.body, bg=c["surface"])
+        box = tk.Frame(self.fields_box, bg=c["surface"])
         box.pack(fill="x", pady=(0, 8))
         title = field["label"] + (" *" if field.get("required") else "")
         label(box, title, 9, False, "muted", "surface", anchor="w").pack(fill="x")
