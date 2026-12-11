@@ -448,7 +448,29 @@ class Repo:
         return row["id"] if row else self.versions()[0]["id"]
 
     def conflict_pairs(self, version_id):
-        return self._all("SELECT * FROM schedule_conflicts WHERE version_id = ?", version_id)
+        # Не разворачиваем schedule_conflicts дважды: SQLite строит временный индекс по неделе и дню.
+        return self._all(
+            """WITH lessons AS MATERIALIZED (
+                SELECT s.id, s.version_id, s.week_type_id, s.weekday_id, s.lesson_slot_id,
+                    ls.starts_at, ls.ends_at, w.teacher_id, w.class_id, w.subgroup
+                FROM schedule s
+                JOIN lesson_slots ls ON ls.id = s.lesson_slot_id
+                JOIN workload w ON w.id = s.workload_id
+                WHERE s.version_id = ?
+            ), pairs AS MATERIALIZED (
+                SELECT a.version_id, a.id AS schedule_id_1, b.id AS schedule_id_2,
+                    a.teacher_id = b.teacher_id AS teacher_conflict,
+                    a.class_id = b.class_id AND (a.subgroup = b.subgroup OR a.subgroup = 0 OR b.subgroup = 0) AS class_conflict
+                FROM lessons a JOIN lessons b
+                    ON a.week_type_id = b.week_type_id AND a.weekday_id = b.weekday_id AND a.id < b.id
+                    AND (a.teacher_id = b.teacher_id OR a.class_id = b.class_id)
+                    AND (a.lesson_slot_id = b.lesson_slot_id OR (a.starts_at < b.ends_at AND b.starts_at < a.ends_at))
+            )
+            SELECT 'teacher' AS conflict_type, version_id, schedule_id_1, schedule_id_2 FROM pairs WHERE teacher_conflict
+            UNION ALL
+            SELECT 'class', version_id, schedule_id_1, schedule_id_2 FROM pairs WHERE class_conflict""",
+            version_id,
+        )
 
     def lesson(self, lesson_id):
         return self._one("SELECT * FROM schedule WHERE id = ?", lesson_id)

@@ -2,6 +2,8 @@ import sqlite3
 import unittest
 from pathlib import Path
 
+from timetra.db.repo import Repo
+
 SCHEMA = Path(__file__).parents[1] / "timetra" / "db" / "schema.sql"
 ODD, EVEN = 1, 2
 MONDAY = 1
@@ -51,6 +53,31 @@ class SchemaTest(unittest.TestCase):
         self.place(1)
         self.place(4)
         self.assertEqual(self.conflicts(), ["teacher"])
+
+    def test_conflict_lookup_avoids_comparing_lessons_on_different_days(self):
+        self.db.execute("""INSERT INTO schedule (version_id, workload_id, week_type_id, weekday_id, lesson_slot_id)
+            SELECT 1, w.id, wt.id, d.id, ls.id
+            FROM workload w CROSS JOIN week_types wt CROSS JOIN weekdays d CROSS JOIN lesson_slots ls""")
+        self.place(1, version=2)
+        repo = Repo(self.db)
+
+        def measure(query):
+            steps = 0
+
+            def count():
+                nonlocal steps
+                steps += 1
+
+            self.db.set_progress_handler(count, 100)
+            try:
+                return sorted(query()), steps
+            finally:
+                self.db.set_progress_handler(None, 0)
+
+        expected, original_steps = measure(lambda: self.db.execute("SELECT * FROM schedule_conflicts WHERE version_id = 1"))
+        actual, steps = measure(lambda: repo.conflict_pairs(1))
+        self.assertEqual(actual, expected)
+        self.assertLess(steps, original_steps)
 
     def test_no_conflict_between_week_types(self):
         self.place(1, ODD)
