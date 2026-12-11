@@ -213,4 +213,4 @@ py -3.11 -m venv .venv
 .\build.ps1
 ```
 
-Результат сборки — папка `dist\Timetra\` с `Timetra.exe` и его зависимостями.
+Результат сборки — один файл `dist\Timetra.exe`.

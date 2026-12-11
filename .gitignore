@@ -5,4 +5,5 @@ build/
 dist/
 .venv/
 *.spec
+!/Timetra.spec
 *.egg-info/
