@@ -59,7 +59,10 @@ class App(tk.Tk):
         self.settings = load_settings(settings_path)
         set_tips_enabled(self.settings.tips)
         self.title("Timetra")
-        self._set_icon()
+        assets = Path(__file__).with_name("assets")
+        self.iconphoto(True, *(
+            tk.PhotoImage(master=self, file=str(assets / f"timetra-{size}.png")) for size in (32, 16)
+        ))
         self.geometry("1200x760")
         self.minsize(900, 560)
         self.undo_stack: list[bytes] = []
@@ -74,19 +77,6 @@ class App(tk.Tk):
         self.toast_job = None
         self.bind_all("<MouseWheel>", self._on_wheel)
         self._build()
-
-    def _set_icon(self):
-        # значок-сетка рисуется в памяти вместо стандартного пера Tk
-        size, cell = 32, 8
-        accent, white = theme.LIGHT["accent"], "#FFFFFF"
-        rows = []
-        for y in range(size):
-            header = y < cell
-            line = [accent if header or x % cell == 0 or y % cell == 0 or x == size - 1 or y == size - 1 else white for x in range(size)]
-            rows.append("{" + " ".join(line) + "}")
-        self.icon_image = tk.PhotoImage(master=self, width=size, height=size)
-        self.icon_image.put(" ".join(rows))
-        self.iconphoto(True, self.icon_image)
 
     def _build(self):
         for child in self.winfo_children():

@@ -21,5 +21,8 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["timetra*"]
 
+[tool.setuptools.package-data]
+"timetra.ui" = ["assets/timetra-*.png"]
+
 [tool.ruff]
 line-length = 120

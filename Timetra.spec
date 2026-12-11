@@ -1,11 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+icon = 'timetra/ui/assets/timetra.ico'
 
 a = Analysis(
     ['timetra/main.py'],
     pathex=[],
     binaries=[],
-    datas=[('timetra/db/*.sql', 'timetra/db')],
+    datas=[('timetra/db/*.sql', 'timetra/db'), ('timetra/ui/assets/timetra-*.png', 'timetra/ui/assets')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -22,6 +23,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     name='Timetra',
+    icon=icon,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
