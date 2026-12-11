@@ -1,5 +1,6 @@
 import tkinter as tk
 import unittest
+from unittest.mock import patch
 
 from tests.test_ui import UiCase
 from timetra.io.exchange import KINDS
@@ -129,6 +130,16 @@ class MoveTest(ScheduleCase):
 
 
 class PickAndGridTest(ScheduleCase):
+    def test_grid_measures_identical_card_labels_once_per_draw(self):
+        for slot in self.slots[:2]:
+            self.screen.place(self.w1, self.col(self.c1), slot["id"])
+        self.reload()
+        grid = self.screen.grid_view
+        self.assertEqual(len(grid.cards), 2)
+        with patch.object(grid.bold, "measure", wraps=grid.bold.measure) as measure:
+            grid.draw()
+        self.assertEqual(sum(args == ("Матем.",) for args, _ in measure.call_args_list), 1)
+
     def test_search_marks_cards_without_filtering(self):
         self.screen.place(self.w1, self.col(self.c1), self.slot)
         self.reload()

@@ -58,6 +58,7 @@ class ScheduleGrid(tk.Frame):
         self.rows = [(d["id"], d["name"], s) for d in days for s in slots] if days else [(None, "", s) for s in slots]
         self.bold = tkfont.Font(font=font(10, True))
         self.small = tkfont.Font(font=font(9))
+        self.title_line = self.bold.metrics("linespace")
         self.line = self.small.metrics("linespace") + 1
         self.by_cell = {}
         row_index = {(day, s["id"]): r for r, (day, _name, s) in enumerate(self.rows)}
@@ -68,7 +69,7 @@ class ScheduleGrid(tk.Frame):
                     if r is not None:
                         self.by_cell.setdefault((i, r), []).append(row)
         base_side = SPLIT_SIDE_WIDTH if self.split else SIDE_WIDTH
-        self.side_width = int(base_side * (self.bold.metrics("linespace") / 17))
+        self.side_width = int(base_side * (self.title_line / 17))
         self.min_col = SPLIT_COL_WIDTH if self.split else COL_WIDTH
         self.head = tk.Canvas(self, height=HEAD_HEIGHT, bg=c["surface"], highlightthickness=0)
         self.corner = tk.Canvas(self, width=self.side_width, height=HEAD_HEIGHT, bg=c["surface"], highlightthickness=0)
@@ -191,7 +192,7 @@ class ScheduleGrid(tk.Frame):
         return lines
 
     def _card_height(self, lesson, twin=None, tag=None):
-        return self.bold.metrics("linespace") + self.line * len(self._card_lines(lesson, twin, tag)) + 8
+        return self.title_line + self.line * len(self._card_lines(lesson, twin, tag)) + 8
 
     def _stack_height(self, items, tag=None):
         return sum(self._card_height(x, twin, tag) + CARD_GAP for x, twin in items)
@@ -210,6 +211,7 @@ class ScheduleGrid(tk.Frame):
         self.rows_bottom = y
 
     def draw(self):
+        self._fitted_text = {}
         for canvas in (self.head, self.side, self.body, self.corner):
             canvas.delete("all")
         self.cards = []
@@ -223,10 +225,11 @@ class ScheduleGrid(tk.Frame):
         for i, col in enumerate(self.columns):
             x = i * self.col_width
             cx = x + self.col_width / 2
-            title = _fit(col.title, self.bold, self.col_width - 8)
+            title = self._fit_text(col.title, self.bold, self.col_width - 8)
             if col.subtitle:
                 self.head.create_text(cx, 15, text=title, font=font(10, True), fill=text)
-                self.head.create_text(cx, 31, text=_fit(col.subtitle, self.small, self.col_width - 8), font=font(9), fill=muted)
+                subtitle = self._fit_text(col.subtitle, self.small, self.col_width - 8)
+                self.head.create_text(cx, 31, text=subtitle, font=font(9), fill=muted)
             else:
                 self.head.create_text(cx, HEAD_HEIGHT / 2, text=title, font=font(10, True), fill=text)
             self.head.create_line(x + self.col_width - 1, 0, x + self.col_width - 1, HEAD_HEIGHT, fill=border)
@@ -262,6 +265,12 @@ class ScheduleGrid(tk.Frame):
         self.head.configure(scrollregion=(0, 0, width, HEAD_HEIGHT))
         self.side.configure(scrollregion=(0, 0, self.side_width, total_height))
         self.body.configure(scrollregion=(0, 0, width, total_height))
+
+    def _fit_text(self, text, fnt, width):
+        key = (fnt.name, width, text)
+        if key not in self._fitted_text:
+            self._fitted_text[key] = _fit(text, fnt, width)
+        return self._fitted_text[key]
 
     def _row_bottom(self, r):
         return self.row_tops[r + 1] if r + 1 < len(self.row_tops) else self.rows_bottom
@@ -311,14 +320,15 @@ class ScheduleGrid(tk.Frame):
         self.body.create_rectangle(x1, y1, x2, y2, fill=fill, outline=outline, width=width)
         inner = x2 - x1 - 12
         y = y1 + 3
-        self.body.create_text(x1 + 6, y, text=_fit(lesson["subject_short"], self.bold, inner), anchor="nw", font=font(10, True), fill=c["text"])
-        y += self.bold.metrics("linespace")
+        title = self._fit_text(lesson["subject_short"], self.bold, inner)
+        self.body.create_text(x1 + 6, y, text=title, anchor="nw", font=font(10, True), fill=c["text"])
+        y += self.title_line
         lines = self._card_lines(lesson, twin, tag)
         for n, line_text in enumerate(lines):
             is_flag = bool(level) and n == len(lines) - 1
             color = accent if is_flag else c["accent"] if tag and n == 0 else c["muted"]
             self.body.create_text(
-                x1 + 6, y, text=_fit(line_text, self.small, inner), anchor="nw", font=font(9, is_flag), fill=color,
+                x1 + 6, y, text=self._fit_text(line_text, self.small, inner), anchor="nw", font=font(9, is_flag), fill=color,
             )
             y += self.line
         self.cards.append((x1, y1, x2, y2, lesson))
