@@ -122,11 +122,15 @@ class ScheduleGrid(tk.Frame):
     def _on_x(self, bar, first, last):
         bar.set(first, last)
         self.head.xview_moveto(first)
+        if float(first) != self.screen.state.grid_pos[0]:
+            self._clear_hover()
         self.screen.state.grid_pos = (float(first), self.body.yview()[0])
 
     def _on_y(self, bar, first, last):
         bar.set(first, last)
         self.side.yview_moveto(first)
+        if float(first) != self.screen.state.grid_pos[1]:
+            self._clear_hover()
         self.screen.state.grid_pos = (self.body.xview()[0], float(first))
 
     def wheel(self, delta, shift=False):
@@ -212,6 +216,7 @@ class ScheduleGrid(tk.Frame):
 
     def draw(self):
         self._fitted_text = {}
+        self._clear_hover()
         for canvas in (self.head, self.side, self.body, self.corner):
             canvas.delete("all")
         self.cards = []
@@ -360,11 +365,16 @@ class ScheduleGrid(tk.Frame):
             self.body.create_rectangle(x + 8, top + 26, x + 8 + bar, top + 31, fill=c["border"], outline="")
             self.body.create_rectangle(x + 8, top + 26, x + 8 + bar * value / most, top + 31, fill=c["accent"], outline="")
 
-    def card_at(self, x, y):
-        for x1, y1, x2, y2, lesson in self.cards:
+    def _card_box_at(self, x, y):
+        for card in self.cards:
+            x1, y1, x2, y2, _lesson = card
             if x1 <= x <= x2 and y1 <= y <= y2:
-                return lesson
+                return card
         return None
+
+    def card_at(self, x, y):
+        card = self._card_box_at(x, y)
+        return card[-1] if card else None
 
     def _draw_selection(self):
         self.body.delete("selected_lesson")
@@ -414,6 +424,7 @@ class ScheduleGrid(tk.Frame):
         x, y = self._xy(event)
         if not self.dragging and (abs(x - self.press[0]) > DRAG_THRESHOLD or abs(y - self.press[1]) > DRAG_THRESHOLD):
             self.dragging = True
+            self._clear_hover()
             self.body.configure(cursor="fleur")
         if self.dragging:
             self.show_drop_target(self.cell_at(x, y))
@@ -456,20 +467,31 @@ class ScheduleGrid(tk.Frame):
             tag = f"add_{cell[2]}_{cell[3]}"
             self.body.addtag_withtag("hover_add", tag)
             self.body.itemconfigure(tag, state="normal")
-        key = self.card_at(x, y)
-        hover = key["id"] if key else None
+        card = self._card_box_at(x, y)
+        hover = card[-1]["id"] if card else None
         if hover != self.hover:
+            self._clear_hover()
             self.hover = hover
-            self._hide_tip()
-            if key and widgets.tips_enabled:
-                level = self.levels.get(key["id"])
-                prefix = level[1] + ". " if level else ""
-                text = f"{prefix}Нажмите, чтобы изменить, или перетащите на другое место"
-                self.tip_job = self.after(TIP_DELAY_MS, lambda: self._show_tip(text))
+            if card:
+                x1, y1, x2, y2, lesson = card
+                # Только верхний и правый край: не закрашиваем метку поиска слева и цвет накладки.
+                self.body.create_line(
+                    x1 + 6, y1 + 2, x2 - 2, y1 + 2, x2 - 2, y2 - 2, fill=c["muted"], tags="hover_lesson",
+                )
+                if widgets.tips_enabled:
+                    level = self.levels.get(lesson["id"])
+                    prefix = level[1] + ". " if level else ""
+                    text = f"{prefix}Нажмите, чтобы изменить, или перетащите на другое место"
+                    self.tip_job = self.after(TIP_DELAY_MS, lambda: self._show_tip(text))
 
     def _on_leave(self, _event):
         self.body.itemconfigure("hover_add", state="hidden")
-        self.hover = None
+        self._clear_hover()
+
+    def _clear_hover(self):
+        if self.hover is not None:
+            self.body.delete("hover_lesson")
+            self.hover = None
         self._hide_tip()
 
     def _show_tip(self, text):

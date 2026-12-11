@@ -130,6 +130,22 @@ class MoveTest(ScheduleCase):
 
 
 class PickAndGridTest(ScheduleCase):
+    def test_hover_outline_coexists_with_selection_and_search(self):
+        self.screen.place(self.w1, self.col(self.c1), self.slot)
+        self.reload()
+        grid = self.screen.grid_view
+        x1, y1, *_ = grid.cards[0]
+        grid.body.event_generate("<ButtonPress-1>", x=int(x1 + 5), y=int(y1 + 5))
+        self.screen.search.set("Матем.")
+        selection = grid.body.find_withtag("selected_lesson")
+        matches = grid.body.find_withtag("search_match")
+        grid.body.event_generate("<Motion>", x=int(x1 + 6), y=int(y1 + 6))
+        self.assertEqual(len(grid.body.find_withtag("hover_lesson")), 1)
+        grid.body.event_generate("<Leave>")
+        self.assertFalse(grid.body.find_withtag("hover_lesson"))
+        self.assertEqual(grid.body.find_withtag("selected_lesson"), selection)
+        self.assertEqual(grid.body.find_withtag("search_match"), matches)
+
     def test_grid_measures_identical_card_labels_once_per_draw(self):
         for slot in self.slots[:2]:
             self.screen.place(self.w1, self.col(self.c1), slot["id"])
