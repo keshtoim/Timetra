@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from tkinter import ttk
 
 from timetra.services.autoplace import PEAK_EVEN, PEAK_TUE_WED, PEAK_WED_THU, auto_place, pick_room
-from timetra.services.checks import CONFLICT, WARNING, check_placement, day_score, find_problems
+from timetra.services.checks import CONFLICT, WARNING, check_placement, day_score
 from timetra.services.substitutions import SUNDAY, change_flag, check_extra, check_substitution, day_lessons, describe_change
 from timetra.ui.dialogs import Dialog, FormDialog, info_dialog
 from timetra.ui.schedule_grid import Column, ScheduleGrid
@@ -50,7 +50,7 @@ class ScheduleScreen(tk.Frame):
         self.workload_by_id = {w["id"]: w for w in self.repo.workload(self.version)}
         if self.state.pick not in self.workload_by_id:
             self.state.pick = None
-        self.problems = find_problems(self.repo, self.version)
+        self.problems = app.problems
         self._build_head()
         self._build_tools()
         if self.state.pick:

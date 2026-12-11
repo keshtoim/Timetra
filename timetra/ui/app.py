@@ -90,7 +90,7 @@ class App(tk.Tk):
         self.toast_box = tk.Frame(self, bg=c["tip_bg"])
         self.refresh()
 
-    def _build_nav(self):
+    def _build_nav(self, problems):
         for child in self.nav.winfo_children():
             child.destroy()
         collapsed = self.settings.nav_collapsed
@@ -102,7 +102,6 @@ class App(tk.Tk):
             self._nav_row("expand", "", "Развернуть меню: показать подписи разделов", False, self.toggle_nav, side="bottom")
         else:
             self._nav_row("collapse", "Свернуть меню", "Оставить только значки, чтобы расписанию было больше места", False, self.toggle_nav, side="bottom")
-        problems = find_problems(self.repo, self.version_id)
         for key, icon, text, hint, _factory in SCREENS:
             found = problems if key == "check" else None
             # в свёрнутом меню подписи нет, поэтому подсказка должна назвать раздел
@@ -144,14 +143,15 @@ class App(tk.Tk):
         self.settings.nav_collapsed = not self.settings.nav_collapsed
         save_settings(self.settings_path, self.settings)
         self.nav.configure(width=self._nav_width())
-        self._build_nav()
+        self._build_nav(find_problems(self.repo, self.version_id))
 
     def go(self, key):
         self.screen = key
         self.refresh()
 
     def refresh(self):
-        self._build_nav()
+        self.problems = find_problems(self.repo, self.version_id)
+        self._build_nav(self.problems)
         for child in self.content.winfo_children():
             child.destroy()
         factory = next(s[4] for s in SCREENS if s[0] == self.screen)

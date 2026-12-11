@@ -1,6 +1,6 @@
 import tkinter as tk
 
-from timetra.services.checks import CONFLICT, find_problems
+from timetra.services.checks import CONFLICT
 from timetra.ui.theme import colors as c
 from timetra.ui.widgets import Btn, Scroll, badge, label
 
@@ -15,7 +15,7 @@ class HelpScreen(tk.Frame):
         workload = repo.workload(app.version_id)
         refs_ready = all((repo.classes(), repo.teachers(), repo.subjects(), repo.rooms()))
         all_placed = bool(workload) and all(w["placed"] >= w["lessons_per_fortnight"] for w in workload)
-        no_conflicts = not any(p.severity == CONFLICT for p in find_problems(repo, app.version_id))
+        no_conflicts = not any(p.severity == CONFLICT for p in app.problems)
         steps = [
             ("Заполните справочники", "Добавьте учителей, классы, предметы и кабинеты. Можно загрузить их из файла Excel.", "refs", "Открыть справочники", refs_ready),
             ("Заполните нагрузку", "Укажите, кто какой предмет ведёт и сколько уроков в каждом классе.", "load", "Открыть нагрузку", bool(workload)),

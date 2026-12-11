@@ -1,6 +1,6 @@
 import tkinter as tk
 
-from timetra.services.checks import CONFLICT, find_problems
+from timetra.services.checks import CONFLICT
 from timetra.ui.theme import colors as c
 from timetra.ui.widgets import Btn, Scroll, badge, label, note
 
@@ -18,7 +18,7 @@ class CheckScreen(tk.Frame):
             self, f"Вариант «{version['name']}». Программа сама ищет ошибки после каждого изменения.",
             color="muted", anchor="w",
         ).pack(fill="x", pady=(0, 10))
-        problems = find_problems(self.repo, app.version_id)
+        problems = app.problems
         if not problems:
             note(self, "Ошибок нет. Расписание можно сохранять в файл.", "ok").pack(fill="x")
             return

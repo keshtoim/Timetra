@@ -2,6 +2,7 @@ import tempfile
 import tkinter as tk
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from timetra.db.connection import connect
 from timetra.settings import load_settings
@@ -35,6 +36,15 @@ class ShellTest(UiCase):
         self.app.update()
         self.assertEqual(self.app.cget("bg"), "#16211E")
         self.assertIn("dark", (self.tmp / "settings.json").read_text(encoding="utf-8"))
+
+    def test_refresh_checks_each_version_once_per_render(self):
+        repo = self.app.repo
+        with patch.object(repo, "conflict_pairs", wraps=repo.conflict_pairs) as pairs:
+            for screen in ("schedule", "check", "help", "refs"):
+                with self.subTest(screen=screen):
+                    pairs.reset_mock()
+                    self.app.go(screen)
+                    pairs.assert_called_once_with(self.app.version_id)
 
     def test_mutate_and_undo(self):
         self.assertTrue(self.app.mutate("ok", lambda: self.app.repo.save_teacher(None, "Ф", "И", "")))

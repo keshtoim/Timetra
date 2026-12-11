@@ -317,6 +317,23 @@ class WholeScheduleTest(ScheduleCase):
 
 
 class CheckAndHelpTest(ScheduleCase):
+    def test_warnings_follow_current_version_after_save_and_undo(self):
+        with self.conn:
+            other = self.repo.copy_version(self.ver, "Чистый вариант")
+
+        def place_conflict():
+            for workload in (self.w1, self.w2):
+                self.repo.add_lesson(self.ver, workload, 1, 1, self.slot, None)
+
+        self.assertTrue(self.app.mutate("Сохранено", place_conflict))
+        self.assertTrue(any("два урока" in p.title for p in self.app.current_screen.problems))
+        self.app.current_screen._set_version(other)
+        self.assertFalse(self.app.current_screen.problems)
+        self.app.current_screen._set_version(self.ver)
+        self.assertTrue(any("два урока" in p.title for p in self.app.current_screen.problems))
+        self.app.undo()
+        self.assertFalse(self.app.current_screen.problems)
+
     def test_show_problem_jumps_to_schedule(self):
         with self.conn:
             self.repo.add_lesson(self.ver, self.w1, 2, 3, self.slots[2]["id"], None)
