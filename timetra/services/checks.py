@@ -102,12 +102,12 @@ def find_problems(repo: Repo, version) -> list[Problem]:
             )
         add(key, a["week_type_id"], problem)
 
-    offs: dict[int, set] = {}
-    qualified: dict[int, set] = {}
+    offs = repo.unavailability_by_teacher()
+    qualified = repo.subjects_by_teacher()
     for row in lessons.values():
         wl = workloads[row["workload_id"]]
         teacher = row["teacher_id"]
-        off = offs.setdefault(teacher, repo.teacher_off(teacher))
+        off = offs.get(teacher, ())
         day, slot = row["weekday_id"], row["lesson_slot_id"]
         if (day, slot) in off:
             add(
@@ -126,7 +126,7 @@ def find_problems(repo: Repo, version) -> list[Problem]:
                         "Откройте урок и выберите другой кабинет.", [row["id"]],
                     ),
                 )
-        subjects = qualified.setdefault(teacher, repo.teacher_subject_ids(teacher))
+        subjects = qualified.get(teacher)
         # пустой список значит "ещё не заполняли", иначе предупреждение висело бы на каждом уроке
         if subjects and row["subject_id"] not in subjects:
             add(

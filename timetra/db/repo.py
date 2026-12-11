@@ -136,6 +136,18 @@ class Repo:
         )
         return {(r["weekday_id"], r["lesson_slot_id"]) for r in rows}
 
+    def subjects_by_teacher(self) -> dict[int, set[int]]:
+        result: dict[int, set[int]] = {}
+        for row in self._all("SELECT teacher_id, subject_id FROM teacher_subjects"):
+            result.setdefault(row["teacher_id"], set()).add(row["subject_id"])
+        return result
+
+    def unavailability_by_teacher(self) -> dict[int, set[tuple[int, int]]]:
+        result: dict[int, set[tuple[int, int]]] = {}
+        for row in self._all("SELECT teacher_id, weekday_id, lesson_slot_id FROM teacher_unavailability"):
+            result.setdefault(row["teacher_id"], set()).add((row["weekday_id"], row["lesson_slot_id"]))
+        return result
+
     def save_teacher(self, teacher_id, last_name, first_name, patronymic, subject_ids=(), off=()) -> int:
         patronymic = _blank_to_none(patronymic)
         if teacher_id:

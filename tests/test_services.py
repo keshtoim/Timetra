@@ -70,6 +70,26 @@ class CheckTest(ServicesCase):
 
 
 class ProblemsTest(ServicesCase):
+    def test_teacher_metadata_queries_do_not_scale_with_lessons(self):
+        with self.conn:
+            self.repo.save_teacher(self.teacher, "Иванова", "Мария", "", [self.subject], [(1, self.slot)])
+            for week in (1, 2):
+                for day in range(1, 6):
+                    self.repo.add_lesson(self.ver, self.wl, week, day, self.slot, None)
+
+        queries = []
+        self.conn.set_trace_callback(queries.append)
+        try:
+            problems = find_problems(self.repo, self.ver)
+        finally:
+            self.conn.set_trace_callback(None)
+
+        unavailable = [p for p in problems if "не может вести" in p.title]
+        self.assertEqual([p.weeks for p in unavailable], [{1, 2}])
+        for table in ("teacher_subjects", "teacher_unavailability"):
+            with self.subTest(table=table):
+                self.assertLessEqual(sum(table in query.lower() for query in queries), 1)
+
     def test_teacher_clash_is_warning_merged_over_weeks(self):
         for week in (1, 2):
             self.place(self.wl, week=week)
