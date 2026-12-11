@@ -94,6 +94,36 @@ class NavTest(UiCase):
         self.assertEqual(self.app.nav.winfo_width(), NAV_COLLAPSED_WIDTH)
 
 
+class ToastTest(UiCase):
+    def settle(self):
+        done = tk.BooleanVar(self.app, False)
+        self.app.after(240, lambda: done.set(True))
+        self.app.wait_variable(done)
+        self.app.update()
+
+    def test_toast_slides_in_and_out_without_delaying_undo(self):
+        box = self.app.toast_box
+        self.app.toast("Сохранено", can_undo=True)
+        start_y = int(box.place_info()["y"])
+        undo = next(w for w in box.winfo_children() if w.cget("text") == "Отменить")
+        self.assertTrue(undo.bind("<ButtonRelease-1>"))
+        self.settle()
+        self.assertLess(int(box.place_info()["y"]), start_y)
+        self.app._hide_toast()
+        self.assertEqual(box.winfo_manager(), "place")
+        self.settle()
+        self.assertEqual(box.winfo_manager(), "")
+
+    def test_new_toast_cancels_previous_exit(self):
+        box = self.app.toast_box
+        self.app.toast("Первое")
+        self.app._hide_toast()
+        self.app.toast("Второе")
+        self.settle()
+        self.assertEqual(box.winfo_manager(), "place")
+        self.assertEqual([w.cget("text") for w in box.winfo_children()], ["Второе"])
+
+
 class RoundButtonTest(UiCase):
     def test_button_draws_corners_and_clicks(self):
         clicks = []

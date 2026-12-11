@@ -476,7 +476,7 @@ class ScheduleGrid(tk.Frame):
                 x1, y1, x2, y2, lesson = card
                 # Только верхний и правый край: не закрашиваем метку поиска слева и цвет накладки.
                 self.body.create_line(
-                    x1 + 6, y1 + 2, x2 - 2, y1 + 2, x2 - 2, y2 - 2, fill=c["muted"], tags="hover_lesson",
+                    (x1 + 6, y1 + 2, x2 - 2, y1 + 2, x2 - 2, y2 - 2), fill=c["muted"], tags="hover_lesson",
                 )
                 if widgets.tips_enabled:
                     level = self.levels.get(lesson["id"])

@@ -13,6 +13,7 @@ from timetra.ui.dialogs import info_dialog
 from timetra.ui.exchange_screen import ExchangeScreen, ExchangeState
 from timetra.ui.help_screen import HelpScreen
 from timetra.ui.load_screen import LoadScreen
+from timetra.ui.motion import Transition
 from timetra.ui.refs_screen import RefsScreen
 from timetra.ui.schedule_grid import ScheduleGrid
 from timetra.ui.schedule_screen import ScheduleScreen, ScheduleState
@@ -24,6 +25,8 @@ from timetra.ui.widgets import ICONS, RoundFrame, Scroll, badge, set_tips_enable
 
 UNDO_LIMIT = 30
 TOAST_MS = 7000
+TOAST_Y = -16
+TOAST_ENTRY_Y = -4
 NAV_WIDTH = 200
 NAV_COLLAPSED_WIDTH = 58
 
@@ -79,6 +82,7 @@ class App(tk.Tk):
         self._build()
 
     def _build(self):
+        self._cancel_toast_timer()
         for child in self.winfo_children():
             child.destroy()
         theme.apply_theme(self, self.settings.theme, self.settings.big_text)
@@ -88,6 +92,7 @@ class App(tk.Tk):
         self.content = tk.Frame(self, bg=c["bg"], padx=16, pady=14)
         self.content.pack(side="left", fill="both", expand=True)
         self.toast_box = tk.Frame(self, bg=c["tip_bg"])
+        self.toast_motion = Transition(self.toast_box)
         self.refresh()
 
     def _build_nav(self, problems):
@@ -212,6 +217,7 @@ class App(tk.Tk):
         self.toast("Действие отменено")
 
     def toast(self, message, can_undo=False):
+        self._cancel_toast_timer()
         box = self.toast_box
         for child in box.winfo_children():
             child.destroy()
@@ -222,20 +228,30 @@ class App(tk.Tk):
             )
             link.pack(side="left")
             link.bind("<ButtonRelease-1>", lambda _e: self.undo())
-        box.place(relx=0.5, rely=1.0, y=-16, anchor="s")
+        y = min(TOAST_ENTRY_Y, int(box.place_info().get("y", TOAST_ENTRY_Y)))
+        box.place(relx=0.5, rely=1.0, y=y, anchor="s")
         box.lift()
-        if self.toast_job:
-            self.after_cancel(self.toast_job)
+        self._slide_toast(TOAST_Y)
         self.toast_job = self.after(TOAST_MS, self._hide_toast)
 
-    def destroy(self):
+    def _slide_toast(self, target, done=None):
+        box = self.toast_box
+        start = int(box.place_info()["y"])
+        self.toast_motion.start(lambda t: box.place_configure(y=round(start + (target - start) * t)), done)
+
+    def _cancel_toast_timer(self):
         if self.toast_job:
             self.after_cancel(self.toast_job)
+            self.toast_job = None
+
+    def destroy(self):
+        self._cancel_toast_timer()
         super().destroy()
 
     def _hide_toast(self):
-        # окно могло быть пересобрано при смене темы, берём актуальный виджет
-        self.toast_box.place_forget()
+        self._cancel_toast_timer()
+        if self.toast_box.winfo_manager() == "place":
+            self._slide_toast(self.toast_box.winfo_height() + 2, self.toast_box.place_forget)
 
     def _on_wheel(self, event):
         # один обработчик вместо привязок на каждую область: прокручиваем ближайшую под курсором
