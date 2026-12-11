@@ -1,6 +1,6 @@
 [project]
 name = "timetra"
-version = "0.1.0"
+version = "0.1.2"
 requires-python = ">=3.11"
 dependencies = [
     "openpyxl>=3.1",
