@@ -62,12 +62,15 @@ class RefsScreen(tk.Frame):
 
     def _teachers_table(self):
         subjects = {s["id"]: s["name"] for s in self.repo.subjects()}
+        slots = {s["id"]: s["number"] for s in self.repo.slots()}
+        subjects_by_teacher = self.repo.subjects_by_teacher()
+        off_by_teacher = self.repo.unavailability_by_teacher()
         rows = []
         for t in self.repo.teachers():
-            taught = ", ".join(sorted(subjects[s] for s in self.repo.teacher_subject_ids(t["id"])))
-            slots = {s["id"]: s["number"] for s in self.repo.slots()}
-            off = ", ".join(f"{DAY_SHORT[d]} {slots[s]}" for d, s in sorted(self.repo.teacher_off(t["id"])))
-            rows.append({"id": t["id"], "cells": [t["full_name"], taught, off]})
+            teacher_id = t["id"]
+            taught = ", ".join(sorted(subjects[s] for s in subjects_by_teacher.get(teacher_id, ())))
+            off = ", ".join(f"{DAY_SHORT[d]} {slots[s]}" for d, s in sorted(off_by_teacher.get(teacher_id, ())))
+            rows.append({"id": teacher_id, "cells": [t["full_name"], taught, off]})
         return ["ФИО", "Предметы", ("Не может вести", "День и номер урока, когда учитель не может вести уроки")], rows
 
     def _teachers_form(self, key):

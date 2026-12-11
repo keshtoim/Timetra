@@ -154,6 +154,28 @@ class RefsTest(UiCase):
             self.app.go("refs")
             self.app.update()
 
+    def test_teacher_table_loads_subjects_and_availability_in_batches(self):
+        from timetra.ui.refs_screen import RefsScreen
+
+        repo = self.app.repo
+        subject = repo.save_subject(None, "Математика", "", None, {})
+        slot = repo.slots(1)[0]["id"]
+        first = repo.save_teacher(None, "Иванова", "Мария", "", [subject], [(2, slot)])
+        second = repo.save_teacher(None, "Петрова", "Анна", "")
+        self.conn.commit()
+        RefsScreen.tab = "teachers"
+        self.app.go("refs")
+        queries = []
+        self.conn.set_trace_callback(queries.append)
+        try:
+            _, rows = self.app.current_screen._teachers_table()
+        finally:
+            self.conn.set_trace_callback(None)
+        cells = {row["id"]: row["cells"] for row in rows}
+        self.assertEqual(cells[first], ["Иванова Мария", "Математика", "Вт 1"])
+        self.assertEqual(cells[second], ["Петрова Анна", "", ""])
+        self.assertLessEqual(len(queries), 5)
+
     def test_reference_forms_resize_in_both_directions(self):
         from timetra.ui.refs_screen import TABS
 
