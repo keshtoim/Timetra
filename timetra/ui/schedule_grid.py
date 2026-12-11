@@ -307,7 +307,7 @@ class ScheduleGrid(tk.Frame):
 
     def _draw_card(self, lesson, x1, y1, x2, twin=None, tag=None):
         level = self._level(lesson, twin)
-        fill, outline, accent = c["accent_soft"], c["accent_soft"], None
+        fill, outline, accent = c["accent_soft"], c["accent_soft"], c["muted"]
         if level:
             conflict = level[0] == CONFLICT
             fill = c["conflict_soft"] if conflict else c["warn_soft"]
