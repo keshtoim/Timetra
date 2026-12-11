@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
+from timetra.ui.motion import Transition
 from timetra.ui.theme import colors as c
 from timetra.ui.theme import font, icon_font
 
@@ -183,16 +184,37 @@ class Btn(RoundFrame):
             self.command()
 
 
-class Seg(tk.Frame):
+class _TabStrip(tk.Frame):
+    def __init__(self, parent, **kw):
+        super().__init__(parent, bg=parent.cget("bg"), **kw)
+        self.selected_box: RoundFrame | None = None
+
+    def animate_selection(self):
+        box = self.selected_box
+        if box is None:
+            return
+        surface, accent = c["surface"], c["accent"]
+
+        def tint(progress):
+            # Оставляем вкладку выделенной уже на первом кадре, чтобы надпись не теряла контраст.
+            color = accent if progress == 1 else _blend(accent, surface, 0.84 + 0.16 * progress)
+            box.paint(color, color)
+
+        Transition(box).start(tint)
+
+
+class Seg(_TabStrip):
     """Группа кнопок, из которых выбрана одна."""
 
     def __init__(self, parent, options, value, command):
-        super().__init__(parent, bg=parent.cget("bg"), highlightthickness=0)
+        super().__init__(parent, highlightthickness=0)
         for i, option in enumerate(options):
             val, text, *rest = option
             selected = val == value
             fill = c["accent"] if selected else c["surface"]
             box = RoundFrame(self, fill, c["accent"] if selected else c["border"], cursor="hand2")
+            if selected:
+                self.selected_box = box
             box.grid(row=0, column=i, padx=(0, 0 if i == len(options) - 1 else SEG_GAP))
             label = tk.Label(
                 box, text=text, font=font(10, selected), takefocus=True, bg=fill,
@@ -210,17 +232,19 @@ class Seg(tk.Frame):
             tip(label, rest[0] if rest else None)
 
 
-class ViewTabs(tk.Frame):
+class ViewTabs(_TabStrip):
     """Крупные вкладки с пояснением: выбор вида нельзя пропустить, как маленькую кнопку в ряду."""
 
     def __init__(self, parent, options, value, command):
-        super().__init__(parent, bg=parent.cget("bg"))
+        super().__init__(parent)
         for i, (val, icon, title, hint) in enumerate(options):
             selected = val == value
             fill = c["accent"] if selected else c["surface"]
             fg = c["on_accent"] if selected else c["text"]
             sub_fg = c["on_accent"] if selected else c["muted"]
             box = RoundFrame(self, fill, c["accent"] if selected else c["border"], cursor="hand2")
+            if selected:
+                self.selected_box = box
             box.grid(row=0, column=i, sticky="nsew", padx=(0, 0 if i == len(options) - 1 else SEG_GAP * 2))
             self.columnconfigure(i, weight=1, uniform="tabs")
             glyph = tk.Label(box, text=ICONS[icon], font=icon_font(15), fg=fg, bg=fill)

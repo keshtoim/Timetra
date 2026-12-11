@@ -26,7 +26,8 @@ class RefsScreen(tk.Frame):
         label(self, "Основные данные школы. Их используют расписание и нагрузка.", color="muted", anchor="w").pack(fill="x", pady=(0, 10))
         row = tk.Frame(self, bg=c["bg"])
         row.pack(fill="x", pady=(0, 10))
-        Seg(row, [(k, t) for k, t, _o in TABS], RefsScreen.tab, self._switch).pack(side="left")
+        self.tabs = Seg(row, [(k, t) for k, t, _o in TABS], RefsScreen.tab, self._switch)
+        self.tabs.pack(side="left")
         one = next(o for k, _t, o in TABS if k == RefsScreen.tab)
         Btn(row, f"Добавить {one}", "add", lambda: self.edit(None), "primary").pack(side="right")
         if RefsScreen.tab == "subjects":
@@ -46,8 +47,12 @@ class RefsScreen(tk.Frame):
             label(scroll.inner, f"Пока пусто. Нажмите «Добавить {one}».", color="muted").pack(anchor="w", pady=20)
 
     def _switch(self, tab):
+        changed = RefsScreen.tab != tab
         RefsScreen.tab = tab
         self.app.refresh()
+        current = self.app.current_screen
+        if changed and isinstance(current, RefsScreen):
+            current.tabs.animate_selection()
 
     def edit(self, key):
         getattr(self, f"_{RefsScreen.tab}_form")(key)

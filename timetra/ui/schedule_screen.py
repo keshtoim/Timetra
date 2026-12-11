@@ -94,7 +94,8 @@ class ScheduleScreen(tk.Frame):
         if not next(v for v in versions if v["id"] == self.version)["is_active"]:
             Btn(first, "Сделать действующим", "star", self._activate, tooltip="Этот вариант будет считаться настоящим расписанием школы").pack(side="left")
 
-        ViewTabs(box, VIEWS, s.view, lambda v: self._set("view", v)).pack(fill="x", pady=(6, 4))
+        self.view_tabs = ViewTabs(box, VIEWS, s.view, lambda v: self._set("view", v))
+        self.view_tabs.pack(fill="x", pady=(6, 4))
 
         filters = self._tool_row(box)
         if s.view == "all":
@@ -368,9 +369,13 @@ class ScheduleScreen(tk.Frame):
         return columns, slots
 
     def _set(self, name, value):
+        animate_tab = name == "view" and self.state.view != value
         setattr(self.state, name, value)
         self.state.grid_pos = (0.0, 0.0)
         self.app.refresh()
+        current = self.app.current_screen
+        if animate_tab and isinstance(current, ScheduleScreen):
+            current.view_tabs.animate_selection()
 
     def _set_both(self):
         self.state.both = self.both_var.get()

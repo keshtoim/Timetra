@@ -13,7 +13,8 @@ from tests.test_schedule_ui import ScheduleCase
 from timetra.io.tables import read_table
 from timetra.services.substitutions import week_for_date
 from timetra.ui.dialogs import Dialog
-from timetra.ui.widgets import Btn, Tooltip
+from timetra.ui.theme import colors as c
+from timetra.ui.widgets import Btn, RoundFrame, Tooltip
 
 MONDAY = datetime.date(2026, 11, 2)
 TIP_WAIT_MS = 700
@@ -71,6 +72,10 @@ class E2ECase(ScheduleCase):
 
 
 class NavigationTest(E2ECase):
+    def tab_box(self, text):
+        return next(w.master for w in walk(self.app.content)
+                    if isinstance(w, tk.Label) and isinstance(w.master, RoundFrame) and w.cget("text") == text)
+
     def test_every_menu_item_opens_by_click(self):
         for caption, screen in [("Замены", "substitutions"), ("Проверка", "check"), ("Нагрузка", "load"), ("Справочники", "refs"), ("Импорт и экспорт", "exchange"), ("Настройки", "settings"), ("С чего начать", "help"), ("Расписание", "schedule")]:
             self.click(self.by_text(caption, self.app.nav))
@@ -81,6 +86,24 @@ class NavigationTest(E2ECase):
         self.assertTrue(self.app.settings.nav_collapsed)
         self.click(self.by_text("Учителя", self.app.content))
         self.assertEqual(self.app.schedule_state.view, "teachers")
+
+    def test_schedule_tab_highlights_without_delaying_view_switch(self):
+        self.by_text("Учителя", self.app.content).event_generate("<ButtonRelease-1>", x=3, y=3)
+        self.assertEqual(self.app.schedule_state.view, "teachers")
+        selected = self.tab_box("Учителя")
+        self.assertNotEqual(selected.fill_color, c["accent"])
+        self.wait(250)
+        self.assertEqual(selected.fill_color, c["accent"])
+
+    def test_reference_tab_highlights_without_delaying_table_switch(self):
+        self.click(self.by_text("Справочники", self.app.nav))
+        self.by_text("Кабинеты", self.app.content).event_generate("<ButtonRelease-1>", x=3, y=3)
+        texts = [w.cget("text") for w in walk(self.app.content) if isinstance(w, tk.Label)]
+        self.assertIn("Добавить кабинет", texts)
+        selected = self.tab_box("Кабинеты")
+        self.assertNotEqual(selected.border_color, c["accent"])
+        self.wait(250)
+        self.assertEqual(selected.border_color, c["accent"])
 
     def test_tooltip_appears_on_hover_and_hides_on_leave(self):
         button = next(w for w in walk(self.app.content) if isinstance(w, Btn))
