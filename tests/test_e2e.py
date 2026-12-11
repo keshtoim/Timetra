@@ -150,6 +150,41 @@ class NavigationTest(E2ECase):
         self.assertEqual(button.fill_color, button.bg_color)
 
 
+class TableSelectionTest(E2ECase):
+    def test_load_selection_follows_mouse_and_keyboard(self):
+        self.click(self.by_text("Нагрузка", self.app.nav))
+        first = self.by_text("5А", self.app.content)
+        second = self.by_text("5Б", self.app.content)
+        self.click(first)
+        self.assertEqual(first.cget("bg"), c["selected_bg"])
+        self.assertEqual(second.cget("bg"), c["surface"])
+        second.focus_force()
+        self.app.update()
+        second.event_generate("<space>")
+        self.assertEqual(first.cget("bg"), c["surface"])
+        self.assertEqual(second.cget("bg"), c["selected_bg"])
+
+    def test_reference_row_stays_green_after_editing(self):
+        self.click(self.by_text("Справочники", self.app.nav))
+        self.click(self.by_text("Учителя", self.app.content))
+        teacher = self.by_text("Иванова Мария", self.app.content)
+        self.click(self.by_text("Изменить", teacher.master))
+        self.assertEqual(teacher.cget("bg"), c["selected_bg"])
+        dialog = self.dialogs()[0]
+        self.click(self.by_text("Сохранить", dialog))
+        self.assertEqual(self.by_text("Иванова Мария", self.app.content).cget("bg"), c["selected_bg"])
+
+    def test_substitutions_selection_follows_the_lesson_when_filtered(self):
+        self.screen.place(self.w1, self.col(self.c1), self.slot)
+        self.screen.place(self.w2, self.col(self.c2), self.slot)
+        self.click(self.by_text("Замены", self.app.nav))
+        self.click(self.by_text("5Б", self.app.content))
+        self.assertEqual(self.by_text("5Б", self.app.content).cget("bg"), c["selected_bg"])
+        self.app.current_screen._set("class_id", self.c2)
+        self.app.update()
+        self.assertEqual(self.by_text("5Б", self.app.content).cget("bg"), c["selected_bg"])
+
+
 class ScheduleScenario(E2ECase):
     def setUp(self):
         super().setUp()

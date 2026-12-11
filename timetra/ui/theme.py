@@ -3,12 +3,14 @@ from tkinter import ttk
 LIGHT = {
     "bg": "#F2F6F4", "surface": "#FFFFFF", "border": "#D3DEDA", "text": "#1E2A27", "muted": "#56665F",
     "accent": "#0F6E5C", "on_accent": "#FFFFFF", "accent_soft": "#DCEDE8", "hover": "#E8F0ED",
+    "selected_bg": "#CFEAD2",
     "conflict": "#B83A3A", "conflict_soft": "#F9E7E6", "warn": "#8F5B00", "warn_soft": "#F6ECD6",
     "ok": "#2C7A3F", "ok_soft": "#E1F0E4", "tip_bg": "#1E2A27", "tip_fg": "#F2F6F4",
 }
 DARK = {
     "bg": "#16211E", "surface": "#1F2D29", "border": "#35463F", "text": "#E6EEEA", "muted": "#9FB0A9",
     "accent": "#5FCFB4", "on_accent": "#0D2420", "accent_soft": "#24413A", "hover": "#29392F",
+    "selected_bg": "#2E4D36",
     "conflict": "#F28B82", "conflict_soft": "#3E2624", "warn": "#E3B552", "warn_soft": "#3A3120",
     "ok": "#86D08F", "ok_soft": "#223A2A", "tip_bg": "#E6EEEA", "tip_fg": "#16211E",
 }

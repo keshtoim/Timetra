@@ -21,7 +21,7 @@ from timetra.ui.settings_screen import SettingsScreen
 from timetra.ui.substitutions_screen import SubstitutionsScreen, SubstitutionsState
 from timetra.ui.theme import colors as c
 from timetra.ui.theme import font
-from timetra.ui.widgets import ICONS, RoundFrame, Scroll, badge, set_tips_enabled, tip
+from timetra.ui.widgets import ICONS, RoundFrame, Scroll, TableSelection, badge, set_tips_enabled, tip
 
 UNDO_LIMIT = 30
 TOAST_MS = 7000
@@ -75,6 +75,7 @@ class App(tk.Tk):
         self.schedule_state = ScheduleState()
         self.exchange_state = ExchangeState()
         self.substitutions_state = SubstitutionsState()
+        self._table_selections: dict[str, TableSelection] = {}
         self.version_id = next(
             (v["id"] for v in self.repo.versions() if v["is_active"]), self.repo.versions()[0]["id"]
         )
@@ -178,6 +179,9 @@ class App(tk.Tk):
     def go(self, key):
         self.screen = key
         self.refresh()
+
+    def table_selection(self, scope: str) -> TableSelection:
+        return self._table_selections.setdefault(scope, TableSelection())
 
     def refresh(self):
         self.problems = find_problems(self.repo, self.version_id)

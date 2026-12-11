@@ -1,5 +1,8 @@
 import tkinter as tk
+from collections.abc import Callable, Hashable
+from dataclasses import dataclass
 from tkinter import ttk
+from typing import cast
 
 from timetra.ui.motion import Transition
 from timetra.ui.theme import colors as c
@@ -371,11 +374,22 @@ class Scroll(tk.Frame):
         self.canvas.yview_moveto(pos[1])
 
 
+@dataclass
+class TableSelection:
+    key: Hashable | None = None
+
+
 class DataTable(tk.Frame):
     """Таблица с кнопками прямо в строке: людям проще, чем выделять строку и искать кнопку."""
 
-    def __init__(self, parent, columns, rows, actions=None):
+    def __init__(self, parent, columns, rows, actions=None, *, selection: TableSelection | None = None):
         super().__init__(parent, bg=c["surface"], highlightthickness=1, highlightbackground=c["border"])
+        self.selection = selection
+        self._selected: Hashable | None = None
+        self._row_keys: dict[int, Hashable] = {}
+        self._row_widgets: dict[Hashable, tuple[int, list[tk.Frame | tk.Label | Btn]]] = {}
+        self._band = tk.Frame(self, bg=c["selected_bg"]) if selection is not None else None
+        self._columnspan = len(columns) + int(bool(actions))
         for col, title in enumerate(columns):
             text, hint = title if isinstance(title, tuple) else (title, None)
             head = label(self, text, 9, True, "muted", "surface", padx=10, pady=6, anchor="w")
@@ -384,23 +398,87 @@ class DataTable(tk.Frame):
             self.columnconfigure(col, weight=1)
         row_index = 1
         for row in rows:
+            key = row.get("selection_key", row["id"]) if selection is not None else None
+            parts: list[tk.Frame | tk.Label | Btn] = []
             tk.Frame(self, bg=c["border"], height=1).grid(
                 row=row_index, column=0, columnspan=len(columns) + 1, sticky="ew"
             )
             row_index += 1
             for col, value in enumerate(row["cells"]):
                 if callable(value):
-                    holder = tk.Frame(self, bg=c["surface"])
-                    value(holder).pack(anchor="w")
-                    holder.grid(row=row_index, column=col, sticky="w", padx=10, pady=4)
+                    cell = tk.Frame(self, bg=c["surface"])
+                    make_widget = cast(Callable[[tk.Frame], tk.Widget], value)
+                    make_widget(cell).pack(anchor="w")
+                    cell.grid(row=row_index, column=col, sticky="w", padx=10, pady=4)
+                    if key is not None:
+                        self._bind_cell(cell)
                 else:
                     text = "—" if value in (None, "") else str(value)
-                    label(self, text, bg="surface", anchor="w", padx=10, pady=6, wraplength=320, justify="left").grid(
-                        row=row_index, column=col, sticky="ew"
-                    )
+                    cell = label(self, text, bg="surface", anchor="w", padx=10, pady=6, wraplength=320, justify="left")
+                    cell.grid(row=row_index, column=col, sticky="ew")
+                    if key is not None:
+                        self._bind_row_event(cell)
+                if key is not None:
+                    if col == 0:
+                        cell.configure(takefocus=True)
+                    parts.append(cell)
             if actions:
                 box = tk.Frame(self, bg=c["surface"])
                 for text, icon, command in actions:
-                    Btn(box, text, icon, lambda cmd=command, key=row["id"]: cmd(key)).pack(side="left", padx=(0, 6))
+                    button = Btn(box, text, icon, lambda cmd=command, row_id=row["id"], k=key: self._run_action(k, cmd, row_id))
+                    button.pack(side="left", padx=(0, 6))
+                    parts.append(button)
                 box.grid(row=row_index, column=len(columns), sticky="e", padx=(4, 6), pady=3)
+                if key is not None:
+                    self._bind_row_event(box)
+                    parts.append(box)
+            if key is not None:
+                self._row_keys[row_index] = key
+                self._row_widgets[key] = (row_index, parts)
             row_index += 1
+        if selection is not None and self._band is not None:
+            self._bind_row_event(self._band)
+            for event in ("<ButtonPress-1>", "<Return>", "<space>"):
+                self.bind(event, self._select_at_event)
+            if selection.key in self._row_widgets:
+                self._select_row(selection.key)
+            else:
+                selection.key = None
+
+    def _bind_row_event(self, widget):
+        # Все ячейки передают событие таблице через общий bindtag, без отдельного обработчика на каждую.
+        tags = widget.bindtags()
+        widget.bindtags((*tags[:-1], str(self), tags[-1]))
+
+    def _bind_cell(self, widget):
+        self._bind_row_event(widget)
+        for child in widget.winfo_children():
+            self._bind_cell(child)
+
+    def _select_at_event(self, event):
+        y = event.widget.winfo_rooty() - self.winfo_rooty()
+        if event.type == tk.EventType.ButtonPress:
+            y += event.y
+        _, index = self.grid_location(0, y)
+        self._select_row(self._row_keys.get(index))
+
+    def _run_action(self, key, command, row_id):
+        self._select_row(key)
+        command(row_id)
+
+    def _select_row(self, key):
+        if key is None or key == self._selected or self.selection is None or self._band is None:
+            return
+        if self._selected is not None:
+            self._paint_row(self._selected, c["surface"])
+        index, _ = self._row_widgets[key]
+        self._band.grid(row=index, column=0, columnspan=self._columnspan, sticky="nsew")
+        self._band.lower()
+        self._paint_row(key, c["selected_bg"])
+        self._selected = self.selection.key = key
+
+    def _paint_row(self, key, color):
+        for widget in self._row_widgets[key][1]:
+            widget.configure(bg=color)
+            if isinstance(widget, Btn):
+                widget.paint()

@@ -38,12 +38,15 @@ class RefsScreen(tk.Frame):
         scroll = Scroll(self)
         scroll.pack(fill="both", expand=True)
         columns, rows = getattr(self, f"_{RefsScreen.tab}_table")()
+        selection = app.table_selection(f"refs:{RefsScreen.tab}")
         if rows:
             DataTable(
                 scroll.inner, columns, rows,
                 [("Изменить", "edit", self.edit), ("Удалить", "delete", self.delete)],
+                selection=selection,
             ).pack(fill="x")
         else:
+            selection.key = None
             label(scroll.inner, f"Пока пусто. Нажмите «Добавить {one}».", color="muted").pack(anchor="w", pady=20)
 
     def _switch(self, tab):

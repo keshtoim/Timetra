@@ -8,6 +8,7 @@ from timetra.io.tables import write_table, write_workbook
 from timetra.services.checks import find_problems
 from timetra.ui.dialogs import Dialog
 from timetra.ui.schedule_screen import ComposeDialog, LessonDialog
+from timetra.ui.theme import colors as c
 
 
 class ScheduleCase(UiCase):
@@ -211,8 +212,24 @@ class PickAndGridTest(ScheduleCase):
             marks = grid.body.find_withtag("selected_lesson")
             self.assertEqual(len(marks), 1)
             self.assertEqual(grid.body.coords(marks[0]), [x1, y1, x2, y2])
+            self.assertTrue(grid.body.itemcget(marks[0], "fill"))
+            self.assertEqual(grid.body.itemcget(marks[0], "fill"), c["selected_bg"])
+            self.assertEqual(float(grid.body.itemcget(marks[0], "width")), 1)
         grid.body.event_generate("<ButtonPress-1>", x=1, y=1)
         self.assertFalse(grid.body.find_withtag("selected_lesson"))
+
+    def test_selected_warning_keeps_its_warning_outline(self):
+        with self.conn:
+            self.repo.add_lesson(self.ver, self.w1, 1, 1, self.slot, None)
+            self.repo.add_lesson(self.ver, self.w2, 1, 1, self.slot, None)
+        self.reload()
+        grid = self.screen.grid_view
+        x1, y1, *_ = grid.cards[0]
+        grid.body.event_generate("<ButtonPress-1>", x=int(x1 + 4), y=int(y1 + 4))
+        item, = grid.body.find_withtag("selected_lesson")
+        self.assertEqual(grid.body.itemcget(item, "outline"), c["warn"])
+        grid.body.event_generate("<ButtonPress-1>", x=1, y=1)
+        self.assertEqual(grid.body.itemcget(item, "fill"), c["warn_soft"])
 
     def test_cell_states(self):
         self.screen.place(self.w1, self.col(self.c1), self.slot)

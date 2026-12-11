@@ -220,6 +220,7 @@ class ScheduleGrid(tk.Frame):
         for canvas in (self.head, self.side, self.body, self.corner):
             canvas.delete("all")
         self.cards = []
+        self._card_backgrounds: dict[int, tuple[int, str, str]] = {}
         width = self.col_width * len(self.columns)
         total_height = self.rows_bottom + (SCORE_HEIGHT if self.scores else 0)
         border, muted, text = c["border"], c["muted"], c["text"]
@@ -264,7 +265,7 @@ class ScheduleGrid(tk.Frame):
             self.body.create_line(x, 0, x, total_height, fill=border)
         if self.scores:
             self._draw_scores()
-        self._draw_selection()
+        self._paint_selection(self.selected_lesson, True)
         if self.search_query:
             self.mark_matches(self.search_query)
         self.head.configure(scrollregion=(0, 0, width, HEAD_HEIGHT))
@@ -322,7 +323,8 @@ class ScheduleGrid(tk.Frame):
             outline = c["accent"]
         y2 = y1 + self._card_height(lesson, twin, tag)
         width = 3 if flash else 1
-        self.body.create_rectangle(x1, y1, x2, y2, fill=fill, outline=outline, width=width)
+        background = self.body.create_rectangle(x1, y1, x2, y2, fill=fill, outline=outline, width=width)
+        self._card_backgrounds[lesson["id"]] = (background, fill, outline)
         inner = x2 - x1 - 12
         y = y1 + 3
         title = self._fit_text(lesson["subject_short"], self.bold, inner)
@@ -376,13 +378,16 @@ class ScheduleGrid(tk.Frame):
         card = self._card_box_at(x, y)
         return card[-1] if card else None
 
-    def _draw_selection(self):
-        self.body.delete("selected_lesson")
-        if self.selected_lesson is None:
+    def _paint_selection(self, lesson_id: int | None, selected: bool):
+        if lesson_id is None or lesson_id not in self._card_backgrounds:
             return
-        for x1, y1, x2, y2, lesson in self.cards:
-            if lesson["id"] == self.selected_lesson:
-                self.body.create_rectangle(x1, y1, x2, y2, outline=c["accent"], width=3, tags=("selected_lesson",))
+        item, fill, outline = self._card_backgrounds[lesson_id]
+        if selected:
+            self.body.itemconfigure(item, fill=c["selected_bg"], outline=c["selected_bg"] if outline == fill else outline)
+            self.body.addtag_withtag("selected_lesson", item)
+        else:
+            self.body.itemconfigure(item, fill=fill, outline=outline)
+            self.body.dtag(item, "selected_lesson")
 
     def cell_at(self, x, y):
         """Столбец и слот по координатам холста, None вне сетки."""
@@ -413,8 +418,11 @@ class ScheduleGrid(tk.Frame):
         x, y = self._xy(event)
         lesson = self.card_at(x, y)
         self.press = (x, y, lesson)
-        self.selected_lesson = lesson["id"] if lesson is not None else None
-        self._draw_selection()
+        selected = lesson["id"] if lesson is not None else None
+        if selected != self.selected_lesson:
+            self._paint_selection(self.selected_lesson, False)
+            self.selected_lesson = selected
+            self._paint_selection(selected, True)
         self.dragging = False
         self._hide_tip()
 

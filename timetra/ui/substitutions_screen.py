@@ -170,18 +170,21 @@ class SubstitutionsScreen(tk.Frame):
     def _build_table(self):
         scroll = Scroll(self)
         scroll.pack(fill="both", expand=True)
+        selection = self.app.table_selection("substitutions")
         if self.state.date.isoweekday() == SUNDAY:
+            selection.key = None
             label(scroll.inner, "Воскресенье: уроков нет.", color="muted").pack(anchor="w", pady=20)
             return
         rows = self._visible_rows()
         if not rows:
+            selection.key = None
             text = "Нет уроков под выбранные условия." if self.rows else "В этот день в действующем варианте нет уроков."
             label(scroll.inner, text, color="muted").pack(anchor="w", pady=20)
             return
         self.visible = rows
         table_rows = [self._table_row(i, r) for i, r in enumerate(rows)]
         columns = ["Класс", "Урок", "Предмет", "Учитель", "Кабинет", "Замена"]
-        DataTable(scroll.inner, columns, table_rows, [("Заменить", "edit", self.edit)]).pack(fill="x")
+        DataTable(scroll.inner, columns, table_rows, [("Заменить", "edit", self.edit)], selection=selection).pack(fill="x")
 
     def _table_row(self, index, row):
         group = f" (гр. {row['subgroup']})" if row["subgroup"] else ""
@@ -192,6 +195,7 @@ class SubstitutionsScreen(tk.Frame):
         cell = (lambda parent, t=change, k=kind: badge(parent, t, k)) if change else ""
         return {
             "id": index,
+            "selection_key": (self.state.date, row["lesson_id"], row["extra_id"]),
             "cells": [row["class_name"], row["lesson_number"], row["base_subject"] + group, row["base_teacher"], row["base_room"], cell],
         }
 

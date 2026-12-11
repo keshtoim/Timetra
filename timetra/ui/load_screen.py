@@ -33,12 +33,15 @@ class LoadScreen(tk.Frame):
             "Класс", "Предмет", "Кто учится", "Учитель",
             ("Уроков за 2 недели", "10 уроков за две недели = 5 уроков в неделю"), "Поставлено",
         ]
+        selection = app.table_selection("load")
         if rows:
             DataTable(
                 scroll.inner, columns, rows,
                 [("Изменить", "edit", self.edit), ("Удалить", "delete", self.delete)],
+                selection=selection,
             ).pack(fill="x")
         else:
+            selection.key = None
             label(scroll.inner, "Пока пусто. Нажмите «Добавить».", color="muted").pack(anchor="w", pady=20)
 
     def _row(self, w):
