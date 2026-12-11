@@ -4,8 +4,8 @@ from pathlib import Path
 
 import openpyxl
 
-from tests.test_schedule_ui import ScheduleCase
 from tests.test_repo import RepoCase
+from tests.test_schedule_ui import ScheduleCase
 from timetra.io.exchange import ADD, ERROR, SKIP, apply_rows, kind_by_key, parse_rows
 from timetra.io.grid import read_schedule_grid, write_schedule_grid
 from timetra.io.tables import HELP_SHEET, TableError
@@ -69,6 +69,7 @@ class WriteTest(GridCase):
         sheet = self.sheet()
         self.assertEqual(sheet["C4"].value, "Матем.\nИванова М. С.\nкаб. 101")
         self.assertIn("C4:D4", [str(r) for r in sheet.merged_cells.ranges])
+        self.assertIsNone(sheet["D4"].border.left.style)
 
     def test_single_week_lesson_goes_to_its_half(self):
         write_schedule_grid(self.repo, self.ver, self.path)
@@ -83,6 +84,22 @@ class WriteTest(GridCase):
         self.assertIn(HELP_SHEET, book.sheetnames)
         self.assertIsNone(book["Расписание"]["C4"].value)
         self.assertEqual(read_schedule_grid(self.path)[1:], [])
+
+    def test_week_divider_runs_from_headers_through_empty_cells(self):
+        for empty in (False, True):
+            with self.subTest(empty=empty):
+                write_schedule_grid(self.repo, self.ver, self.path, empty=empty)
+                sheet = self.sheet()
+                for row in (3, 5):
+                    self.assertEqual(sheet.cell(row, 3).border.right.style, "medium")
+                    self.assertEqual(sheet.cell(row, 4).border.left.style, "medium")
+                    self.assertEqual(sheet.cell(row, 4).border.right.style, "thin")
+
+    def test_week_legend_is_visible_on_the_schedule_sheet(self):
+        write_schedule_grid(self.repo, self.ver, self.path, empty=True)
+        title = self.sheet()["A1"].value
+        self.assertIn("Слева — нечётная, справа — чётная", title)
+        self.assertIn("Объединённая ячейка — обе недели", title)
 
     def test_no_classes_explained(self):
         with self.conn:
@@ -104,6 +121,29 @@ class WriteTest(GridCase):
 class RoundTripTest(GridCase):
     def parse(self):
         return parse_rows(self.repo, self.kind, read_schedule_grid(self.path), self.ver)
+
+    def test_template_import_keeps_the_week_of_the_filled_half(self):
+        for address, week, week_id in (("C4", "Нечётная", 1), ("D4", "Чётная", 2)):
+            with self.subTest(week=week):
+                with self.conn:
+                    self.repo.delete_version_lessons(self.ver)
+                write_schedule_grid(self.repo, self.ver, self.path, empty=True)
+                book = openpyxl.load_workbook(self.path)
+                try:
+                    cell = book["Расписание"][address]
+                    self.assertIsInstance(cell, openpyxl.cell.Cell)
+                    cell.value = "Математика"
+                    book.save(self.path)
+                finally:
+                    book.close()
+
+                rows = read_schedule_grid(self.path)
+                self.assertEqual(rows[1:], [[week, "Понедельник", "1", "5А", "Математика", "", ""]])
+                results = parse_rows(self.repo, self.kind, rows, self.ver)
+                self.assertEqual([r.status for r in results], [ADD], [r.message for r in results])
+                with self.conn:
+                    apply_rows(self.repo, results)
+                self.assertEqual(self.key(), [(self.wl, week_id, 1, self.slot, None)])
 
     def test_reimport_changes_nothing(self):
         write_schedule_grid(self.repo, self.ver, self.path)
@@ -130,6 +170,19 @@ class RoundTripTest(GridCase):
         with self.conn:
             self.repo.delete_version_lessons(self.ver)
             apply_rows(self.repo, self.parse())
+        self.assertEqual(self.key(), before)
+
+    def test_different_subjects_in_the_same_slot_keep_their_weeks(self):
+        with self.conn:
+            self.repo.add_lesson(self.ver, self.wl, 1, 2, self.slot2, None)
+        before = self.key()
+        write_schedule_grid(self.repo, self.ver, self.path)
+        with self.conn:
+            self.repo.delete_version_lessons(self.ver)
+        results = self.parse()
+        self.assertEqual({r.status for r in results}, {ADD}, [r.message for r in results])
+        with self.conn:
+            apply_rows(self.repo, results)
         self.assertEqual(self.key(), before)
 
 
