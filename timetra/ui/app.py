@@ -29,6 +29,7 @@ TOAST_Y = -16
 TOAST_ENTRY_Y = -4
 NAV_WIDTH = 200
 NAV_COLLAPSED_WIDTH = 58
+NAV_MOTION_MS = 170
 
 SCREENS = [
     ("schedule", "calendar", "Расписание", "Главный экран: сетка уроков по дням и классам", ScheduleScreen),
@@ -86,11 +87,17 @@ class App(tk.Tk):
         for child in self.winfo_children():
             child.destroy()
         theme.apply_theme(self, self.settings.theme, self.settings.big_text)
-        self.nav = tk.Frame(self, bg=c["surface"], width=self._nav_width(), highlightthickness=1, highlightbackground=c["border"])
-        self.nav.pack(side="left", fill="y")
-        self.nav.pack_propagate(False)
+        width = self._nav_width()
+        self.nav_slot = tk.Frame(self, bg=c["bg"], width=width)
+        self.nav_slot.pack(side="left", fill="y")
+        self.nav_viewport = tk.Frame(self, bg=c["surface"])
+        self.nav_viewport.place(x=0, y=0, width=width, relheight=1)
+        self.nav = tk.Frame(self.nav_viewport, bg=c["surface"], highlightthickness=1, highlightbackground=c["border"])
+        self.nav.place(x=0, y=0, width=width, relheight=1)
+        self.nav_motion = Transition(self.nav_viewport)
         self.content = tk.Frame(self, bg=c["bg"], padx=16, pady=14)
         self.content.pack(side="left", fill="both", expand=True)
+        self.nav_viewport.lift()
         self.toast_box = tk.Frame(self, bg=c["tip_bg"])
         self.toast_motion = Transition(self.toast_box)
         self.refresh()
@@ -147,8 +154,26 @@ class App(tk.Tk):
     def toggle_nav(self):
         self.settings.nav_collapsed = not self.settings.nav_collapsed
         save_settings(self.settings_path, self.settings)
-        self.nav.configure(width=self._nav_width())
+        width = self._nav_width()
+        start = int(self.nav_viewport.place_info()["width"])
+        self.nav.place_configure(width=width)
+        # Анимируем только верхнюю панель. Сетка получает новую ширину один раз, а не на каждом кадре.
+        if width < int(self.nav_slot.cget("width")):
+            self.nav_slot.configure(width=width)
         self._build_nav(find_problems(self.repo, self.version_id))
+
+        def settle():
+            if width != int(self.nav_slot.cget("width")):
+                self.nav_slot.configure(width=width)
+
+        if width == start:
+            self.nav_motion.cancel()
+            settle()
+        else:
+            self.nav_motion.start(
+                lambda t: self.nav_viewport.place_configure(width=round(start + (width - start) * t)),
+                settle, duration=NAV_MOTION_MS,
+            )
 
     def go(self, key):
         self.screen = key

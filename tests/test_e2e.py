@@ -12,6 +12,7 @@ from unittest import mock
 from tests.test_schedule_ui import ScheduleCase
 from timetra.io.tables import read_table
 from timetra.services.substitutions import week_for_date
+from timetra.ui.app import NAV_COLLAPSED_WIDTH, NAV_WIDTH
 from timetra.ui.dialogs import Dialog
 from timetra.ui.theme import colors as c
 from timetra.ui.widgets import Btn, RoundFrame, Tooltip
@@ -86,6 +87,29 @@ class NavigationTest(E2ECase):
         self.assertTrue(self.app.settings.nav_collapsed)
         self.click(self.by_text("Учителя", self.app.content))
         self.assertEqual(self.app.schedule_state.view, "teachers")
+
+    def test_sidebar_reflows_content_once_at_end_of_expansion(self):
+        self.app.toggle_nav()
+        self.wait(250)
+        content = self.app.content
+        start_width = content.winfo_width()
+        sizes = []
+        content.bind("<Configure>", lambda e: sizes.append(e.width), add="+")
+        self.app.toggle_nav()
+        self.app.update_idletasks()
+        self.assertEqual(content.winfo_width(), start_width)
+        self.wait(250)
+        self.assertEqual(content.winfo_x(), NAV_WIDTH)
+        self.assertEqual(sizes, [start_width - (NAV_WIDTH - NAV_COLLAPSED_WIDTH)])
+
+    def test_rapid_sidebar_toggles_settle_at_latest_width(self):
+        self.app.toggle_nav()
+        self.app.toggle_nav()
+        self.app.toggle_nav()
+        self.wait(250)
+        self.assertTrue(self.app.settings.nav_collapsed)
+        self.assertEqual(self.app.content.winfo_x(), NAV_COLLAPSED_WIDTH)
+        self.assertEqual(self.app.nav.winfo_width(), NAV_COLLAPSED_WIDTH)
 
     def test_schedule_tab_highlights_without_delaying_view_switch(self):
         self.by_text("Учителя", self.app.content).event_generate("<ButtonRelease-1>", x=3, y=3)
