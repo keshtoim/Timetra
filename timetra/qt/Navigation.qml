@@ -12,6 +12,7 @@ Rectangle {
     property bool conflicting: false
     property string activeKey: 'schedule'
     signal navigate(string key)
+    signal showHint(string message, int y)
     color: tones.surface
     clip: true
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: root.tones.border }
@@ -37,9 +38,15 @@ Rectangle {
         hoverEnabled: true
         onClicked: root.navigate(entry.key)
         Keys.onReturnPressed: click()
-        ToolTip.visible: hovered && root.tips
-        ToolTip.delay: 500
-        ToolTip.text: (root.compact ? text + '. ' : '') + entry.hint + (hasBadge ? '. Найдено: ' + root.problemCount : '')
+        readonly property string hintText: (root.compact ? text + '. ' : '') + entry.hint
+                                           + (hasBadge ? '. Найдено: ' + root.problemCount : '')
+        onHoveredChanged: if (!hovered) root.showHint('', 0)
+        onPressed: root.showHint('', 0)
+        Timer {
+            interval: 500
+            running: button.hovered && root.tips && !button.pressed
+            onTriggered: root.showHint(button.hintText, button.mapToItem(root, 0, button.height / 2).y)
+        }
         background: Rectangle {
             radius: 5
             color: button.selected ? root.tones.accent_soft : button.hovered ? root.tones.hover : root.tones.surface

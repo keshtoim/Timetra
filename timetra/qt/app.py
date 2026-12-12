@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -109,6 +110,7 @@ class App(QMainWindow):
         entries = [{"key": k, "icon": ICONS[i], "label": t, "hint": h} for k, i, t, h, _ in SCREENS]
         self.menu.setProperty("entries", entries)
         self.menu.navigate.connect(self.navigate)  # type: ignore[attr-defined]  # сигнал Navigation.qml
+        self.menu.showHint.connect(self.show_hint)  # type: ignore[attr-defined]
         self.nav.setFixedWidth(self.nav_width())
         self.nav_motion = QVariantAnimation(self)
         self.nav_motion.setDuration(NAV_MOTION_MS)
@@ -155,6 +157,15 @@ class App(QMainWindow):
         if self.settings.nav_collapsed:
             return NAV_COLLAPSED_WIDTH
         return 224 if self.settings.big_text else NAV_WIDTH
+
+    def show_hint(self, message, y):
+        # Отдельное окно подсказки не обрезается границами QQuickWidget.
+        if not message or not self.settings.tips:
+            QToolTip.hideText()
+            return
+        QToolTip.setFont(self.font())
+        pos = self.nav.mapToGlobal(QPoint(self.nav.width(), y))
+        QToolTip.showText(pos, message, self.nav)
 
     def navigate(self, key):
         if key == "toggle":
