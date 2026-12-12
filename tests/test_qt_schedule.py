@@ -4,6 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 
@@ -64,6 +65,24 @@ class ScheduleIntegrationTest(unittest.TestCase):
             self.assertEqual(self.app.schedule_state.view, view)
             self.assertTrue(self.app.current_screen.grid_view.by_cell, title)
             self.assertEqual(self.app.current_screen.search.text(), "Иванова")
+
+    def test_filters_fit_bold_text_in_narrow_window(self):
+        self.app.schedule_state.view = 'classes'
+        self.app.resize(900, 560)
+        for large in (False, True):
+            self.app.settings.big_text = large
+            self.app.settings_changed()
+            QTest.qWait(50)
+            page = self.app.current_screen
+            names = {'Нечётная', 'Чётная', *(day['name'] for day in self.repo.weekdays() if day['id'] <= 6)}
+            controls = [b for b in page.findChildren(QPushButton) if b.text() in names]
+            self.assertEqual(len(controls), len(names))
+            for button in controls:
+                font = QFont(button.font())
+                font.setWeight(QFont.Weight.DemiBold)
+                width = QFontMetrics(font).horizontalAdvance(button.text())
+                self.assertGreaterEqual(button.width(), width + 12, button.text())
+                self.assertTrue(page.rect().contains(button.mapTo(page, button.rect().bottomRight())))
 
     def test_move_pair_undo_and_restore(self):
         page = self.app.current_screen

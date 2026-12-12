@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -265,7 +265,8 @@ class ScheduleScreen(QWidget):
             inner.addLayout(lines, 1)
             tab.setMinimumHeight(64)
             self.view_tabs.addWidget(tab, 1)
-        self._filters(_row(tools))
+        self.filter_groups = _row(tools)
+        self._filters(_row(self.filter_groups))
         row = _row(tools)
         row.addWidget(QLabel("Поиск по расписанию"))
         self.search = QLineEdit(self.state.search_text)
@@ -293,7 +294,22 @@ class ScheduleScreen(QWidget):
                 QPushButton:hover {{ background: {c['hover']}; }}
                 QPushButton:checked {{ color: {c['accent']}; background: {c['accent_soft']}; font-weight: 600; }}
             """)
+            # Qt измеряет обычный шрифт даже при наличии :checked в стиле.
+            font = QFont(control.font())
+            font.setWeight(QFont.Weight.DemiBold)
+            control.setMinimumWidth(QFontMetrics(font).horizontalAdvance(name) + 14)
             group.addWidget(control)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        groups = self.filter_groups
+        if groups.count() != 2:
+            return
+        required = sum(item.minimumSize().width() for i in range(2) if (item := groups.itemAt(i))) + groups.spacing()
+        # При первом показе геометрия вложенной панели ещё не рассчитана.
+        available = event.size().width() - 2 * (10 + 1)  # отступ и рамка панели инструментов
+        direction = QHBoxLayout.Direction
+        groups.setDirection(direction.TopToBottom if required > available else direction.LeftToRight)
 
     def _filters(self, row):
         s = self.state
@@ -322,6 +338,8 @@ class ScheduleScreen(QWidget):
             last = self._last_day()
             s.day = min(s.day, last)
             days = [(d["id"], d["name"]) for d in self.repo.weekdays() if d["id"] <= last]
+            row.setAlignment(Qt.AlignmentFlag.AlignLeft)
+            row = _row(self.filter_groups)
             self._segment(row, "День", "day", days)
         row.addStretch()
 
