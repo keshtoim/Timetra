@@ -33,6 +33,10 @@ from .theme import colors as c
 
 ODD, EVEN = 1, 2
 MISSING_SHOWN = 5
+VIEW_ICONS = {
+    "calendar": "\ue787", "day": "\ue8bf", "book": "\ue82d",
+    "people": "\ue716", "home": "\ue80f", "replace": "\ue8ee",
+}
 VIEWS = [
     ("all", "calendar", "Вся школа", "Вся неделя"),
     ("classes", "day", "Один день", "Все классы за день"),
@@ -224,27 +228,33 @@ class ScheduleScreen(QWidget):
         first.addWidget(_button("Составить расписание", lambda: ComposeDialog(self), "primary",
                                 "Расставить уроки всех классов с учётом баллов сложности"))
         self.view_tabs = _row(tools)
-        self.view_tabs.setSpacing(2)
-        for key, _, title, hint in VIEWS:
+        self.view_tabs.setSpacing(5)
+        for key, icon, title, hint in VIEWS:
             tab = _button(title, lambda v=key: self._set("view", v), tip=hint)
             tab.setCheckable(True)
             tab.setChecked(self.state.view == key)
-            tab.setStyleSheet(f"""
-                QPushButton {{ color: {c['muted']}; background: transparent; border: 0;
-                              border-bottom: 3px solid {c['border']}; border-radius: 0; padding: 3px 1px 21px; }}
-                QPushButton:hover {{ background: {c['hover']}; }}
-                QPushButton:checked {{ color: {c['accent']}; border-color: {c['accent']}; font-weight: 600; }}
-            """)
-            subtitle = _label(hint)
-            subtitle.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            subtitle.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            subtitle.setStyleSheet(f"font-size: 11px; color: {c['muted']}; background: transparent;")
-            inner = QVBoxLayout(tab)
-            inner.setContentsMargins(0, 0, 0, 5)
-            inner.addStretch()
-            inner.addWidget(subtitle)
-            self.view_tabs.addWidget(tab, max(80, subtitle.sizeHint().width()))
+            tab.setStyleSheet('QPushButton, QPushButton:checked {color: transparent; padding: 0;}')
+            tab.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            inner = QHBoxLayout(tab)
+            inner.setContentsMargins(5, 5, 5, 5)
+            inner.setSpacing(5)
+            fg = 'on_accent' if tab.isChecked() else 'text'
+            glyph = _label(VIEW_ICONS[icon], fg)
+            glyph.setStyleSheet(glyph.styleSheet() + "font: 12pt 'Segoe MDL2 Assets';")
+            inner.addWidget(glyph)
+            lines = QVBoxLayout()
+            lines.setSpacing(1)
+            heading = _label(title, fg, True)
+            heading.setStyleSheet(heading.styleSheet() + 'font-weight:600;')
+            subtitle = _label(hint, fg if tab.isChecked() else 'muted', True)
+            subtitle.setStyleSheet(subtitle.styleSheet() + 'font-size: 9pt;')
+            for label in (glyph, heading, subtitle):
+                label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            lines.addWidget(heading)
+            lines.addWidget(subtitle)
+            inner.addLayout(lines, 1)
+            tab.setMinimumHeight(64)
+            self.view_tabs.addWidget(tab, 1)
         self._filters(_row(tools))
         row = _row(tools)
         row.addWidget(QLabel("Поиск по расписанию"))
