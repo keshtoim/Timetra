@@ -6,7 +6,6 @@ from PySide6.QtWidgets import (
     QBoxLayout,
     QHBoxLayout,
     QLabel,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
 from timetra.services.sanpin import fill_subjects, format_scores
 
 from .dialogs import FormDialog, button, caption, confirm_dialog, info_dialog
+from .row_outline import Table
 
 TABS = [
     ("teachers", "Учителя", "учителя"),
@@ -26,7 +26,7 @@ TABS = [
 DAY_SHORT = {1: "Пн", 2: "Вт", 3: "Ср", 4: "Чт", 5: "Пт", 6: "Сб"}
 
 
-class DataTable(QTableWidget):
+class DataTable(Table):
     def __init__(self, page, columns, rows, selection):
         super().__init__(len(rows), len(columns) + 1)
         self.selection = selection

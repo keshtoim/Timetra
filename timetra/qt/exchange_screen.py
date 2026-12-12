@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -47,6 +46,7 @@ from timetra.io.grid import read_schedule_grid, write_schedule_grid
 from timetra.io.tables import TableError, read_table, read_workbook, write_table, write_workbook
 
 from .import_loading import ImportLoading
+from .row_outline import Table
 from .theme import colors as c
 
 PREVIEW_ROWS = 6
@@ -106,7 +106,7 @@ def _hint(layout, text):
 
 
 def _table(head, rows):
-    table = QTableWidget(len(rows), len(head))
+    table = Table(len(rows), len(head))
     table.setHorizontalHeaderLabels(head)
     table.verticalHeader().hide()
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

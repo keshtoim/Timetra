@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QAbstractScrollArea, QFrame, QToolTip
 
 from timetra.services.checks import CONFLICT
 
+from .row_outline import RowOutline
 from .theme import colors as c
 
 SUBJECT_COLORS = (
@@ -111,6 +112,18 @@ class ScheduleGrid(QAbstractScrollArea):
             animation.setDuration(125)
             animation.setEasingCurve(QEasingCurve.Type.OutCubic)
             self._animations[bar] = animation
+        self.outline = RowOutline(self, self._row_bounds)
+
+    def _row_bounds(self, point):
+        y = point.y() - self.head_height
+        if y < 0:
+            return None
+        offset = self.verticalScrollBar().value()
+        row = bisect.bisect_right(self.row_tops, y + offset) - 1
+        if row < 0 or y + offset >= self.rows_bottom:
+            return None
+        top = self.head_height + max(0, self.row_tops[row] - offset)
+        return QRect(0, top, self.viewport().width(), self.head_height + self._row_bottom(row) - offset - top)
 
     def _matches(self, row, col):
         if not self.split and row["weekday_id"] != col.day:

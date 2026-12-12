@@ -40,6 +40,7 @@ from timetra.services.substitutions import (
     week_for_date,
 )
 
+from .row_outline import Table
 from .theme import colors as c
 
 ODD, EVEN = 1, 2
@@ -278,7 +279,7 @@ class SubstitutionsScreen(QWidget):
             self.body.addStretch()
             return
         columns = ["Класс", "Урок", "Предмет", "Учитель", "Кабинет", "Замена", ""]
-        table = self.table = QTableWidget(len(self.visible), len(columns))
+        table = self.table = Table(len(self.visible), len(columns))
         self.body.addWidget(table, 1)
         table.setHorizontalHeaderLabels(columns)
         table.verticalHeader().hide()
