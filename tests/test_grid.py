@@ -56,10 +56,12 @@ class WriteTest(GridCase):
     def test_header_and_formatting(self):
         write_schedule_grid(self.repo, self.ver, self.path)
         sheet = self.sheet()
+        self.assertEqual(sheet["A1"].value, "Расписание уроков")
         self.assertEqual(sheet["A2"].value, "День")
         self.assertEqual(sheet["C2"].value, "5А")
         self.assertEqual(sheet["C3"].value, "нечётная")
         self.assertEqual(sheet["D3"].value, "чётная")
+        self.assertEqual(sheet["C3"].border.right.style, "thin")
         self.assertEqual(sheet["A4"].value, "Понедельник")
         self.assertEqual(sheet.page_setup.orientation, "landscape")
         self.assertEqual(sheet["C2"].fill.fgColor.rgb[-6:], "0F6E5C")
@@ -69,7 +71,6 @@ class WriteTest(GridCase):
         sheet = self.sheet()
         self.assertEqual(sheet["C4"].value, "Матем.\nИванова М. С.\nкаб. 101")
         self.assertIn("C4:D4", [str(r) for r in sheet.merged_cells.ranges])
-        self.assertIsNone(sheet["D4"].border.left.style)
 
     def test_single_week_lesson_goes_to_its_half(self):
         write_schedule_grid(self.repo, self.ver, self.path)
@@ -82,24 +83,10 @@ class WriteTest(GridCase):
         write_schedule_grid(self.repo, self.ver, self.path, empty=True)
         book = openpyxl.load_workbook(self.path)
         self.assertIn(HELP_SHEET, book.sheetnames)
-        self.assertIsNone(book["Расписание"]["C4"].value)
+        sheet = book["Расписание"]
+        self.assertIsNone(sheet["C4"].value)
+        self.assertIn("C4:D4", sheet.merged_cells)
         self.assertEqual(read_schedule_grid(self.path)[1:], [])
-
-    def test_week_divider_runs_from_headers_through_empty_cells(self):
-        for empty in (False, True):
-            with self.subTest(empty=empty):
-                write_schedule_grid(self.repo, self.ver, self.path, empty=empty)
-                sheet = self.sheet()
-                for row in (3, 5):
-                    self.assertEqual(sheet.cell(row, 3).border.right.style, "medium")
-                    self.assertEqual(sheet.cell(row, 4).border.left.style, "medium")
-                    self.assertEqual(sheet.cell(row, 4).border.right.style, "thin")
-
-    def test_week_legend_is_visible_on_the_schedule_sheet(self):
-        write_schedule_grid(self.repo, self.ver, self.path, empty=True)
-        title = self.sheet()["A1"].value
-        self.assertIn("Слева — нечётная, справа — чётная", title)
-        self.assertIn("Объединённая ячейка — обе недели", title)
 
     def test_no_classes_explained(self):
         with self.conn:
@@ -121,29 +108,6 @@ class WriteTest(GridCase):
 class RoundTripTest(GridCase):
     def parse(self):
         return parse_rows(self.repo, self.kind, read_schedule_grid(self.path), self.ver)
-
-    def test_template_import_keeps_the_week_of_the_filled_half(self):
-        for address, week, week_id in (("C4", "Нечётная", 1), ("D4", "Чётная", 2)):
-            with self.subTest(week=week):
-                with self.conn:
-                    self.repo.delete_version_lessons(self.ver)
-                write_schedule_grid(self.repo, self.ver, self.path, empty=True)
-                book = openpyxl.load_workbook(self.path)
-                try:
-                    cell = book["Расписание"][address]
-                    self.assertIsInstance(cell, openpyxl.cell.Cell)
-                    cell.value = "Математика"
-                    book.save(self.path)
-                finally:
-                    book.close()
-
-                rows = read_schedule_grid(self.path)
-                self.assertEqual(rows[1:], [[week, "Понедельник", "1", "5А", "Математика", "", ""]])
-                results = parse_rows(self.repo, self.kind, rows, self.ver)
-                self.assertEqual([r.status for r in results], [ADD], [r.message for r in results])
-                with self.conn:
-                    apply_rows(self.repo, results)
-                self.assertEqual(self.key(), [(self.wl, week_id, 1, self.slot, None)])
 
     def test_reimport_changes_nothing(self):
         write_schedule_grid(self.repo, self.ver, self.path)

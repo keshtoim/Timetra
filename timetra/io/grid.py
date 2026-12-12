@@ -16,7 +16,7 @@ ROOM_RE = re.compile(r"^каб\.?\s*(.+)$", re.IGNORECASE)
 GROUP_RE = re.compile(r"^(.*?)(?:,\s*гр\.?\s*(\d+))?$")
 HELP_ROWS = [
     ["Как заполнять общее расписание"],
-    ["В шаблоне у каждого урока две ячейки: слева — нечётная неделя, справа — чётная."],
+    ["Столбцы — классы, строки — дни и номера уроков. Первая половина столбца класса — нечётная неделя, вторая — чётная."],
     ["Урок на обе недели: объедините две половины клетки в одну и напишите урок в ней."],
     ["В клетке пишите с новой строки: предмет, учителя, кабинет. Например: Математика, потом Иванова М. С., потом каб. 101."],
     ["Учитель нужен только для чтения: при загрузке он берётся из раздела «Нагрузка»."],
@@ -34,10 +34,10 @@ def _lesson_block(row) -> str:
 
 
 def _is_every_week(lessons) -> bool:
-    """Совпадающие уроки объединяем, пустые половины оставляем для ввода."""
+    """Обе половины клетки совпадают: тогда пишем урок в объединённую клетку."""
     odd = sorted((x["workload_id"], x["classroom_id"] or 0) for x in lessons if x["week_type_id"] == ODD)
     even = sorted((x["workload_id"], x["classroom_id"] or 0) for x in lessons if x["week_type_id"] == EVEN)
-    return bool(odd) and odd == even
+    return odd == even
 
 
 def _cell_text(lessons) -> str:
@@ -78,7 +78,6 @@ def write_schedule_grid(repo: Repo, version, path: Path, empty: bool = False) ->
 
 
 def _fill_sheet(sheet, classes, days, slots, lessons) -> None:
-    from openpyxl.cell import MergedCell
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
 
@@ -88,9 +87,9 @@ def _fill_sheet(sheet, classes, days, slots, lessons) -> None:
     last_col = FIRST_CLASS_COL + len(classes) * 2 - 1
 
     sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last_col)
-    title = sheet.cell(1, 1, "Расписание уроков\nСлева — нечётная, справа — чётная\nОбъединённая ячейка — обе недели")
-    title.font, title.alignment = Font(bold=True, size=12, color=ACCENT), center
-    sheet.row_dimensions[1].height = 54
+    sheet.cell(1, 1, "Расписание уроков").font = Font(bold=True, size=16, color=ACCENT)
+    sheet.cell(1, 1).alignment = center
+    sheet.row_dimensions[1].height = 28
 
     sub_row = TOP_ROW + 1
     sheet.merge_cells(start_row=TOP_ROW, start_column=1, end_row=sub_row, end_column=1)
@@ -110,10 +109,7 @@ def _fill_sheet(sheet, classes, days, slots, lessons) -> None:
         top.fill, top.font, top.alignment = head_fill, Font(bold=True, color="FFFFFF", size=12), center
         top.border = Border(left=thin, right=thin, top=thin, bottom=thin)
         sub = sheet.cell(sub_row, col)
-        week_half = (col - FIRST_CLASS_COL) % 2 if col >= FIRST_CLASS_COL else None
-        left = thick if week_half == 1 else thin
-        right = thick if week_half == 0 else thin
-        sub.alignment, sub.border = center, Border(left=left, right=right, top=thin, bottom=thin)
+        sub.alignment, sub.border = center, Border(left=thin, right=thin, top=thin, bottom=thin)
         if col < FIRST_CLASS_COL:
             sub.fill = head_fill
         else:
@@ -141,12 +137,9 @@ def _fill_sheet(sheet, classes, days, slots, lessons) -> None:
                 col = FIRST_CLASS_COL + i * 2
                 items = by_cell.get((cls["id"], day["id"], slot["id"]), [])
                 height = max(height, _write_class_cell(sheet, row, col, items, center))
-                split = not isinstance(sheet.cell(row, col + 1), MergedCell)
                 for half in (col, col + 1):
                     cell = sheet.cell(row, half)
-                    left = thick if split and half == col + 1 else thin
-                    right = thick if split and half == col else thin
-                    cell.border = Border(left=left, right=right, top=top, bottom=thin)
+                    cell.border = Border(left=thin, right=thin, top=top, bottom=thin)
                     cell.font = Font(size=9)
                     if d % 2:
                         cell.fill = tint
