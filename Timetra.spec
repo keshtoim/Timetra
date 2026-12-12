@@ -7,7 +7,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[('timetra/db/*.sql', 'timetra/db'), ('timetra/ui/assets/timetra-*.png', 'timetra/ui/assets'),
-           ('timetra/qt/*.qml', 'timetra/qt')],
+           (icon, 'timetra/ui/assets'), ('timetra/qt/*.qml', 'timetra/qt')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

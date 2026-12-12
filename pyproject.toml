@@ -24,7 +24,7 @@ include = ["timetra*"]
 
 [tool.setuptools.package-data]
 "timetra.qt" = ["*.qml"]
-"timetra.ui" = ["assets/timetra-*.png"]
+"timetra.ui" = ["assets/timetra-*.png", "assets/timetra.ico"]
 
 [tool.ruff]
 line-length = 120

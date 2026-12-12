@@ -79,7 +79,10 @@ class App(QMainWindow):
         self.settings = load_settings(settings_path)
         self.setWindowTitle("Timetra")
         assets = Path(__file__).parent.parent / "ui" / "assets"
-        self.setWindowIcon(QIcon(str(assets / "timetra-32.png")))
+        icon = QIcon(str(assets / "timetra.ico"))
+        for size in (16, 32):
+            icon.addFile(str(assets / f"timetra-{size}.png"))
+        self.setWindowIcon(icon)
         self.resize(1200, 760)
         self.setMinimumSize(900, 560)
         self.undo_stack: list[bytes] = []

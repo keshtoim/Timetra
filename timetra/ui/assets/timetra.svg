@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <title>Timetra</title>
-  <desc>Calendar with clock hands on a teal tile.</desc>
-  <rect x="4" y="4" width="248" height="248" rx="56" fill="#0F6E5C"/>
-  <rect x="6" y="6" width="244" height="244" rx="54" fill="none" stroke="#FFFFFF" stroke-opacity="0.19" stroke-width="4"/>
-  <path d="M74 75h108a21 21 0 0 1 21 21v80a21 21 0 0 1-21 21H74a21 21 0 0 1-21-21V96a21 21 0 0 1 21-21Z" fill="none" stroke="#FFFFFF" stroke-width="16"/>
-  <path d="M91 56v34m74-34v34" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-width="16"/>
-  <path d="M124 111v36l28 17" fill="none" stroke="#AEF6DC" stroke-linecap="round" stroke-linejoin="round" stroke-width="20"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 30 30">
+  <title>Timetra Evolution</title>
+  <rect width="30" height="30" rx="8" fill="#0f6e5c"/>
+  <path fill="#fff" d="M6 7h18v4H6zM9 14h5v10H9z"/>
+  <path fill="#83e6c0" d="M17 14h5v6h-5z"/>
 </svg>
