@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QShortcut
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -225,8 +225,18 @@ class ScheduleScreen(QWidget):
         if self.version != self.repo.active_version_id():
             first.addWidget(_button("Сделать действующим", self._activate, tip="Этот вариант станет расписанием школы"))
         first.addStretch(1)
-        first.addWidget(_button("Составить расписание", lambda: ComposeDialog(self), "primary",
-                                "Расставить уроки всех классов с учётом баллов сложности"))
+        compose = _button("Составить расписание", lambda: ComposeDialog(self), "primary",
+                          "Расставить уроки всех классов с учётом баллов сложности")
+        robot = QPixmap(48, 48)
+        robot.fill(Qt.GlobalColor.transparent)
+        with QPainter(robot) as painter:
+            font = QFont("Segoe MDL2 Assets")
+            font.setPixelSize(44)
+            painter.setFont(font)
+            painter.setPen(QColor(c["on_accent"]))
+            painter.drawText(robot.rect(), Qt.AlignmentFlag.AlignCenter, "\ue99a")
+        compose.setIcon(QIcon(robot))
+        first.addWidget(compose)
         self.view_tabs = _row(tools)
         self.view_tabs.setSpacing(5)
         for key, icon, title, hint in VIEWS:
