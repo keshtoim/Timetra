@@ -8,7 +8,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QBoxLayout,
-    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -45,6 +44,7 @@ from timetra.io.exchange import (
 from timetra.io.grid import read_schedule_grid, write_schedule_grid
 from timetra.io.tables import TableError, read_table, read_workbook, write_table, write_workbook
 
+from .combo import ComboBox
 from .import_loading import ImportLoading
 from .row_outline import Table
 from .theme import colors as c
@@ -156,7 +156,7 @@ class ExchangeScreen(QWidget):
         self.toolbar.addLayout(selector)
         exporting = self.state.direction == "export"
         _hint(selector, "Что сохранить" if exporting else "Что загрузить")
-        combo = QComboBox()
+        combo = ComboBox()
         combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         combo.setMinimumWidth(145)
         combo.setMaximumWidth(350)

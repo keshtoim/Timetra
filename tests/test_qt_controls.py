@@ -1,10 +1,11 @@
 import unittest
 
-from PySide6.QtCore import QEvent, QPoint
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QHoverEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 
+from timetra.qt.combo import ComboBox
 from timetra.qt.row_outline import Table
 
 
@@ -35,3 +36,22 @@ class ControlsTest(unittest.TestCase):
         self.assertEqual(table.currentRow(), 0)
         QApplication.sendEvent(view, QEvent(QEvent.Type.Leave))
         self.assertFalse(table.outline.isVisible())
+
+    def test_popup_below_current_item_near_bottom(self):
+        combo = ComboBox()
+        self.addCleanup(combo.close)
+        combo.addItems([str(i) for i in range(50)])
+        combo.setCurrentIndex(35)
+        area = combo.screen().availableGeometry()
+        combo.move(area.center().x(), area.bottom() - 180)
+        combo.show()
+        QTest.qWait(30)
+        combo.showPopup()
+        view = combo.view()
+        popup = view.window().geometry()
+        self.assertEqual(popup.top(), combo.mapToGlobal(QPoint(0, combo.height())).y())
+        self.assertLessEqual(popup.bottom(), area.bottom())
+        self.assertGreater(view.verticalScrollBar().maximum(), 0)
+        QTest.keyClick(view, Qt.Key.Key_Down)
+        QTest.keyClick(view, Qt.Key.Key_Return)
+        self.assertEqual(combo.currentIndex(), 36)

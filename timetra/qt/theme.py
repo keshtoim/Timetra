@@ -60,6 +60,9 @@ QPushButton, QToolButton, QComboBox, QLineEdit, QAbstractSpinBox {
  border:1px solid %(border)s; background:%(surface)s; border-radius:5px; padding:5px 8px; min-height:19px;
 }
 QAbstractSpinBox, QComboBox {padding-right:20px;}
+QComboBox {combobox-popup:0; padding-right:27px;}
+QComboBox::drop-down {border:none; width:26px; background:transparent;}
+QComboBox::down-arrow {image:none; width:0; height:0;}
 QAbstractSpinBox QLineEdit {border:none; padding:0;}
 QPushButton:hover, QToolButton:hover, QComboBox:hover {background:%(hover)s;}
 QPushButton[kind=primary], QPushButton:checked, QToolButton:checked {

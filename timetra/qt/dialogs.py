@@ -3,7 +3,6 @@ import re
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QFrame,
     QGridLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .combo import ComboBox
 from .theme import colors as c
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -49,10 +49,10 @@ def status_label(text, kind):
     return label
 
 
-class Select(QComboBox):
+class Select(ComboBox):
     def __init__(self, items, value):
         super().__init__()
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         for key, title in items:
             self.addItem(str(title), key)
             if key == value:

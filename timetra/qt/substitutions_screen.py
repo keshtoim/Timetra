@@ -8,7 +8,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QFrame,
@@ -40,6 +39,7 @@ from timetra.services.substitutions import (
     week_for_date,
 )
 
+from .combo import ComboBox
 from .row_outline import Table
 from .theme import colors as c
 
@@ -145,7 +145,7 @@ class DateBar(QWidget):
         self.app.toast("Запомнил: чётность недель переключена для всех дат")
 
 
-class _Select(QComboBox):
+class _Select(ComboBox):
     def __init__(self, items, value, action):
         super().__init__()
         self.populate(items, value)
