@@ -3,10 +3,10 @@ from typing import Any
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QFocusEvent
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton
+from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton
 
 from tests.test_repo import RepoCase
-from timetra.qt.dialogs import Dialog, FormDialog
+from timetra.qt.dialogs import FormDialog
 
 
 class Window(QMainWindow):
@@ -108,39 +108,30 @@ class QtRefsTest(RepoCase):
             self.assertTrue(self.form().isVisible())
             self.form().reject()
 
-    def badge(self, page):
-        return page.table.cellWidget(0, 5).findChild(QLabel).text()
-
     def test_load_filter_duplicate_and_delete(self):
         from timetra.qt.load_screen import LoadScreen
 
-        self.addCleanup(setattr, LoadScreen, 'class_filter', LoadScreen.class_filter)
-        LoadScreen.class_filter = None
         page = LoadScreen(self.app)
         self.app.setCentralWidget(page)
-        self.assertEqual(self.badge(page), '0 из 10')
-        self.repo.add_lesson(self.ver, self.wl, 1, 1, self.slot, None)
-        page.classes.setCurrentIndex(1)
-        self.assertEqual(LoadScreen.class_filter, self.cls)
-        current = self.app.centralWidget()
-        assert isinstance(current, LoadScreen)
-        self.assertEqual(self.badge(current), '1 из 10')
-        self.button(current, 'Добавить').click()
-        form = self.form()
-        form.submit()
-        self.assertIn('уже есть', form.error.text())
-        form.reject()
-        self.button(current, 'Изменить').click()
-        form = self.form()
-        form.inputs['lessons'].setText('1')
-        form.submit()
-        current = self.app.centralWidget()
-        assert isinstance(current, LoadScreen)
-        self.assertEqual(self.badge(current), '1 из 1')
-        self.button(current, 'Удалить').click()
-        dialog = next(d for d in self.app.findChildren(Dialog) if d.isVisible())
-        self.assertTrue(any('уроки: 1' in label.text() for label in dialog.findChildren(QLabel)))
-        self.button(dialog, 'Удалить').click()
+        self.assertEqual(page.grid.entry(0, 2).text(), '0 из 10')
+        with self.conn:
+            self.repo.add_lesson(self.ver, self.wl, 1, 1, self.slot, None)
+        page = LoadScreen(self.app)
+        self.app.setCentralWidget(page)
+        page.scope.setCurrentIndex(1)
+        self.assertEqual(page.scope.currentData(), self.cls)
+        self.assertEqual(page.grid.entry(0, 2).text(), '1 из 10')
+        page.grid.change([(0, 1, '2'), (0, 1, '0,5')])
+        self.assertEqual(len(page.draft.rows()), 1)
+        self.assertEqual(page.grid.entry(0, 2).text(), '1 из 1')
+        page.grid.setCurrentCell(0, 1)
+        page.remove()
+        self.assertTrue(page.save())
+        ready, slots = page.draft.preview()
+        self.assertEqual(len(slots), 1)
+        self.assertEqual(len(self.repo.lessons(self.ver)), 1)
+        with self.repo.exclusive_snapshot():
+            page.draft.apply(ready)
         self.assertFalse(self.repo.workload(self.ver))
         self.assertFalse(self.repo.lessons(self.ver))
         self.assertIsNone(self.app.table_selection('load').key)

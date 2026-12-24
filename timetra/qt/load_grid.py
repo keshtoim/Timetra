@@ -104,7 +104,9 @@ class LoadGrid(QTableWidget):
                     if numbers != [0]:
                         closed = (c, s) in self.collapsed
                         self.parents[self.rowCount()] = (c, s)
-                        self.append(('▸ ' if closed else '▾ ') + name)
+                        parent = self.append(('▸ ' if closed else '▾ ') + name)
+                        for col in range(self.columnCount()):
+                            self.cell(parent, col, '')
                         if closed:
                             continue
                     for g in numbers:
@@ -184,8 +186,8 @@ class LoadGrid(QTableWidget):
             old = d.live.get(key)
             hint = 'Было: ' + (d.teachers.get(old[0], '') + ', ' + old[1] if old else 'нет')
             item.setToolTip('\n'.join(filter(None, [problem, hint if key in d.changes else ''])))
-            tone = 'warn_soft' if problem else 'accent_soft' if key in d.changes else 'surface'
-            item.setBackground(QColor(colors[tone]))
+            tone = 'warn_soft' if problem else 'accent_soft' if key in d.changes else None
+            item.setData(Qt.ItemDataRole.BackgroundRole, QColor(colors[tone]) if tone else None)
             if self.mode in (CLASS, LIST) and field == 'hours':
                 placed = self.placed.get(key, 0)
                 total = lessons(rows.get(key, [None, ''])[1])

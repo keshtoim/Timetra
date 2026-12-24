@@ -194,8 +194,16 @@ class App(QMainWindow):
         self.nav.setFixedWidth(self.nav_width())
 
     def go(self, key):
+        if isinstance(self.current_screen, LoadScreen) and not self.current_screen.leave():
+            return
         self.screen_key = key
         self.refresh()
+
+    def closeEvent(self, event):
+        if isinstance(self.current_screen, LoadScreen) and not self.current_screen.leave():
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def table_selection(self, scope):
         return self._table_selections.setdefault(scope, SimpleNamespace(key=None))
@@ -275,6 +283,8 @@ class App(QMainWindow):
 
     def undo(self):
         if not self.undo_stack:
+            return
+        if isinstance(self.current_screen, LoadScreen) and not self.current_screen.leave():
             return
         try:
             with self.repo.exclusive_snapshot():

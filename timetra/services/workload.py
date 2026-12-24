@@ -107,13 +107,13 @@ class Draft:
         data = self.dump()
         if data == self.saved:
             return
-        with self.conn:
-            self.conn.execute('BEGIN IMMEDIATE')
+        with self.repo.exclusive_snapshot():
             if self.repo.snapshot_digest() != self.digest:
                 raise StaleDraft('База изменилась в другом окне. Запись остановлена.')
             revision = self._write(data)
+            self.conn.commit()
+            self.digest = self.repo.snapshot_digest()
         self.saved, self.revision = data, revision
-        self.digest = self.repo.snapshot_digest()
 
     def apply(self, ready):
         # Вызывается внутри App.mutate под эксклюзивной блокировкой.
