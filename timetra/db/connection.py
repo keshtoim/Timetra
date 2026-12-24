@@ -27,6 +27,11 @@ def connect(path: Path) -> sqlite3.Connection:
             conn.executescript(f"BEGIN;\n{SUBSTITUTIONS_PATH.read_text(encoding='utf-8')}\nCOMMIT;")
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'extra_lessons'").fetchone():
             conn.executescript(f"BEGIN;\n{DAY_CHANGES_PATH.read_text(encoding='utf-8')}\nCOMMIT;")
+        conn.execute("""CREATE TABLE IF NOT EXISTS workload_drafts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            saved TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+            data TEXT NOT NULL
+        ) STRICT""")
     except Exception:
         conn.close()
         raise
